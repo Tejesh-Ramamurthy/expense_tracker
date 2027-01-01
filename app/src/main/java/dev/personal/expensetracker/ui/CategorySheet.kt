@@ -44,7 +44,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import dev.personal.expensetracker.data.Payment
-import dev.personal.expensetracker.sms.Direction
 import kotlinx.coroutines.launch
 
 private const val LONGEST_NAME = 20
@@ -98,7 +97,7 @@ fun CategoryPicker(payment: Payment, categories: List<String>, onPick: (String) 
                 Label(formatDay(transaction.epochDay))
             }
             Text(
-                (if (transaction.direction == Direction.IN) "+" else "") + formatRupees(transaction.amountPaise),
+                signedAmount(transaction),
                 color = AppColors.Text,
                 style = MaterialTheme.typography.bodyMedium,
             )

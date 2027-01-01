@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Telephony
 import dev.personal.expensetracker.ExpenseApp
+import dev.personal.expensetracker.widget.updateWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -25,6 +26,7 @@ class SmsReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 store.save(listOf(sms))
+                updateWidget(context)
             } finally {
                 pending.finish()
             }

@@ -23,6 +23,7 @@ import dev.personal.expensetracker.ui.AppTheme
 import dev.personal.expensetracker.ui.CategorySheet
 import dev.personal.expensetracker.ui.HomeScreen
 import dev.personal.expensetracker.ui.PermissionScreen
+import dev.personal.expensetracker.widget.EXTRA_PAYMENT_ID
 
 class MainActivity : ComponentActivity() {
     private val viewModel: HomeViewModel by viewModels {
@@ -33,6 +34,7 @@ class MainActivity : ComponentActivity() {
         val bars = SystemBarStyle.dark(Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) openTappedPayment(intent)
         setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
             var refused by rememberSaveable { mutableStateOf(false) }
@@ -69,6 +71,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openTappedPayment(intent)
+    }
+
+    /** A tap on a payment in the widget opens its category sheet. */
+    private fun openTappedPayment(intent: Intent) {
+        if (intent.hasExtra(EXTRA_PAYMENT_ID)) viewModel.edit(intent.getLongExtra(EXTRA_PAYMENT_ID, 0))
     }
 
     override fun onResume() {

@@ -6,6 +6,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.personal.expensetracker.data.Payment
+import dev.personal.expensetracker.widget.updateWidget
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -74,11 +75,18 @@ class HomeViewModel(private val app: ExpenseApp) : ViewModel() {
     fun edit(transactionId: Long?) = view.update { it.copy(editingId = transactionId) }
 
     fun choose(payment: Payment, category: String) {
-        viewModelScope.launch { app.categories.choose(payment.transaction.id, category) }
+        viewModelScope.launch {
+            app.categories.choose(payment.transaction.id, category)
+            updateWidget(app)
+        }
     }
 
     fun addAndChoose(payment: Payment, name: String) {
-        viewModelScope.launch { app.categories.add(name)?.let { app.categories.choose(payment.transaction.id, it) } }
+        viewModelScope.launch {
+            val category = app.categories.add(name) ?: return@launch
+            app.categories.choose(payment.transaction.id, category)
+            updateWidget(app)
+        }
     }
 
     /** Called whenever the app comes to the front: picks up permission changes and missed messages. */
@@ -90,6 +98,7 @@ class HomeViewModel(private val app: ExpenseApp) : ViewModel() {
         viewModelScope.launch {
             try {
                 app.importer.import()
+                updateWidget(app)
             } finally {
                 view.update { it.copy(importing = false) }
             }

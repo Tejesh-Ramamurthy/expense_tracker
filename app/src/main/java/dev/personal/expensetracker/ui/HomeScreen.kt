@@ -43,7 +43,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.personal.expensetracker.HomeState
 import dev.personal.expensetracker.data.Payment
-import dev.personal.expensetracker.sms.Direction
 
 @Composable
 fun HomeScreen(state: HomeState, build: Int, onPreviousMonth: () -> Unit, onNextMonth: () -> Unit, onOpen: (Payment) -> Unit) {
@@ -129,7 +128,6 @@ private fun MonthButton(symbol: String, description: String, enabled: Boolean, o
 @Composable
 private fun PaymentRow(payment: Payment, onClick: () -> Unit) {
     val transaction = payment.transaction
-    val incoming = transaction.direction == Direction.IN
     val quiet = !payment.isCounted
     Column {
         HorizontalDivider(color = AppColors.Border)
@@ -146,16 +144,10 @@ private fun PaymentRow(payment: Payment, onClick: () -> Unit) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Label(
-                    when {
-                        payment.isCounted -> payment.category ?: "Uncategorized"
-                        transaction.isCardBill -> "Card bill, not counted"
-                        else -> "${payment.category}, not counted"
-                    },
-                )
+                Label(statusLabel(payment))
             }
             Text(
-                (if (incoming) "+" else "") + formatRupees(transaction.amountPaise),
+                signedAmount(transaction),
                 color = if (quiet) AppColors.TextSecondary else AppColors.Text,
                 style = MaterialTheme.typography.bodyMedium,
             )

@@ -1,6 +1,7 @@
 package dev.personal.expensetracker
 
 import android.Manifest
+import android.content.Intent
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasSetTextAction
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.personal.expensetracker.data.FakeInbox
 import dev.personal.expensetracker.data.IncomingSms
@@ -21,6 +23,9 @@ import dev.personal.expensetracker.sms.Direction
 import dev.personal.expensetracker.ui.AppTheme
 import dev.personal.expensetracker.ui.HomeScreen
 import dev.personal.expensetracker.ui.formatMonth
+import dev.personal.expensetracker.widget.EXTRA_PAYMENT_ID
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -153,4 +158,27 @@ class HomeScreenTest {
             compose.onNodeWithText("FOOD").assertDoesNotExist()
         }
     }
+
+    @Test
+    fun `a tap in the widget opens that payment's category sheet`() {
+        allowSms()
+        val app = RuntimeEnvironment.getApplication() as ExpenseApp
+        val at = System.currentTimeMillis()
+        val (old, new) = runBlocking {
+            app.store.save(listOf(IncomingSms("VM-MYBANK-S", "Rs.21 debited from A/c XX1234 at OLD STALL.", at - 90 * 86_400_000L)))
+            app.store.save(listOf(IncomingSms("VM-MYBANK-S", "Rs.22 debited from A/c XX1234 at NEW STALL.", at)))
+            app.store.all.first().map { it.id }.sorted()
+        }
+        fun tapped(id: Long) = Intent(app, MainActivity::class.java).putExtra(EXTRA_PAYMENT_ID, id)
+
+        ActivityScenario.launch<MainActivity>(tapped(old)).use { scenario ->
+            compose.waitUntil(10_000) { sheetIsFor("OLD STALL") }
+            // The app is already open when the next tap comes.
+            scenario.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, tapped(new)) }
+            compose.waitUntil(10_000) { sheetIsFor("NEW STALL") }
+        }
+    }
+
+    private fun sheetIsFor(merchant: String) =
+        compose.onAllNodesWithText("every payment with $merchant", substring = true).fetchSemanticsNodes().isNotEmpty()
 }
