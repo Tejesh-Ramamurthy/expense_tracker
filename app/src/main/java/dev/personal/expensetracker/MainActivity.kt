@@ -41,7 +41,12 @@ class MainActivity : ComponentActivity() {
             }
             AppTheme {
                 if (state.smsAllowed) {
-                    HomeScreen(state, build = BuildConfig.VERSION_CODE)
+                    HomeScreen(
+                        state,
+                        build = BuildConfig.VERSION_CODE,
+                        onPreviousMonth = { viewModel.changeMonth(-1) },
+                        onNextMonth = { viewModel.changeMonth(1) },
+                    )
                 } else {
                     PermissionScreen(
                         blocked = refused,

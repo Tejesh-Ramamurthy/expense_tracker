@@ -1,6 +1,7 @@
 package dev.personal.expensetracker.ui
 
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -13,6 +14,9 @@ fun formatRupees(paise: Long): String {
     return "₹" + (if (pairs.isEmpty()) lastThree else "$pairs,$lastThree") + fraction
 }
 
-private val day = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
+private val day = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
+private val month = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
+
+fun formatMonth(value: YearMonth): String = value.format(month)
 
 fun formatDay(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).format(day)

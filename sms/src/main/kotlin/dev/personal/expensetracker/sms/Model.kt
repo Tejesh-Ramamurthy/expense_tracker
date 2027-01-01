@@ -20,6 +20,8 @@ data class Transaction(
     val date: LocalDate,
     /** The bank's reference number. Two messages about one payment share it. */
     val reference: String?,
+    /** Paying off a credit card. Its purchases were already counted one by one. */
+    val isCardBill: Boolean = false,
 )
 
 enum class SkipReason {

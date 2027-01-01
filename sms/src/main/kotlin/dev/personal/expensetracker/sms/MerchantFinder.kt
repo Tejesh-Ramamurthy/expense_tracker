@@ -4,12 +4,15 @@ package dev.personal.expensetracker.sms
 internal object MerchantFinder {
     fun find(text: String, direction: Direction): String? {
         if (direction == Direction.OUT && CASH.containsMatchIn(text)) return "ATM withdrawal"
-        val useful = text.split(FOOTER, limit = 2).first()
+        val useful = withoutFooter(text)
         val patterns = if (direction == Direction.OUT) PAID_TO else PAID_BY
         return patterns.firstNotNullOfOrNull { pattern ->
             pattern.findAll(useful).firstNotNullOfOrNull { clean(it.groupValues[1]) }
         }
     }
+
+    /** The facts, without the "not you? call..." help that follows them. */
+    fun withoutFooter(text: String): String = text.split(FOOTER, limit = 2).first()
 
     private fun clean(raw: String): String? = raw
         .substringBefore('@')

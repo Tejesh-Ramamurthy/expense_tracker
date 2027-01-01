@@ -77,4 +77,12 @@ class TransactionStoreTest {
         val older = cafe.copy(body = cafe.body.replace("04-12", "01-12").replace("0001", "0002"), receivedAt = noon + minute)
         assertEquals(listOf("600000000001", "600000000002"), saved(older, cafe).map { it.reference })
     }
+
+    @Test
+    fun `remembers that a payment was a card bill`() {
+        val bill = IncomingSms("VM-MYBANK-S", "Rs.9,000 debited from A/c XX1234 on 04-12-26 towards Credit Card payment.", noon)
+        assertEquals(listOf(true), saved(bill).map { it.isCardBill })
+        runBlocking { store.dao.update(saved(bill).single().copy(isCardBill = false)) }
+        assertEquals("corrected when read again", listOf(true), saved(bill).map { it.isCardBill })
+    }
 }

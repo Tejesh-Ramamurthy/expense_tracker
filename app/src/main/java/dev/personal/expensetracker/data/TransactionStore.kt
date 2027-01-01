@@ -45,6 +45,7 @@ class TransactionStore(private val database: ExpenseDatabase) {
                     merchant = read.merchant,
                     epochDay = read.date.toEpochDay(),
                     reference = read.reference,
+                    isCardBill = read.isCardBill,
                 ),
             )
             read.reference?.let { samePayment(it, read.amountPaise, read.direction, incoming.receivedAt) } != null -> Unit
@@ -58,6 +59,7 @@ class TransactionStore(private val database: ExpenseDatabase) {
                     reference = read.reference,
                     sender = incoming.sender,
                     fingerprint = fingerprint,
+                    isCardBill = read.isCardBill,
                 ),
             )
         }

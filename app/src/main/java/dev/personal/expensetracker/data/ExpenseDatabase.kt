@@ -1,5 +1,7 @@
 package dev.personal.expensetracker.data
 
+import androidx.room.AutoMigration
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -29,6 +31,8 @@ data class StoredTransaction(
     val sender: String,
     /** Identifies the SMS. The SMS text itself is not copied here. */
     val fingerprint: String,
+    /** Paying off a credit card: listed, but left out of the total. */
+    @ColumnInfo(defaultValue = "0") val isCardBill: Boolean = false,
 )
 
 @Dao
@@ -55,7 +59,7 @@ interface TransactionDao {
     suspend fun delete(id: Long)
 }
 
-@Database(entities = [StoredTransaction::class], version = 1)
+@Database(entities = [StoredTransaction::class], version = 2, autoMigrations = [AutoMigration(from = 1, to = 2)])
 abstract class ExpenseDatabase : RoomDatabase() {
     abstract fun transactions(): TransactionDao
 }

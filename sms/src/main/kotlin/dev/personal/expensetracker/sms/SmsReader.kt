@@ -20,13 +20,15 @@ object SmsReader {
 
         val direction = if (refund || moves.first().isCredit()) Direction.IN else Direction.OUT
         val amount = findAmount(done, moves.first().range) ?: return skip(SkipReason.NOT_UNDERSTOOD)
+        val merchant = MerchantFinder.find(done, direction)
         return SmsResult.Found(
             Transaction(
                 amountPaise = amount,
                 direction = direction,
-                merchant = MerchantFinder.find(done, direction),
+                merchant = merchant,
                 date = DateFinder.find(text, sms.receivedAt.toLocalDate()),
                 reference = REFERENCE.find(text)?.groupValues?.drop(1)?.first { it.isNotEmpty() },
+                isCardBill = direction == Direction.OUT && isCardBill(done, merchant),
             ),
         )
     }
@@ -53,6 +55,12 @@ object SmsReader {
             !ACCOUNT.containsMatchIn(text) -> SkipReason.NOT_A_TRANSACTION
             else -> null
         }
+    }
+
+    private fun isCardBill(text: String, merchant: String?): Boolean {
+        if (merchant != null && CARD_BILL_APP.matches(merchant)) return true
+        val facts = MerchantFinder.withoutFooter(text)
+        return BANK_ACCOUNT.containsMatchIn(facts) && CARD_BILL.containsMatchIn(facts)
     }
 
     /** The amount closest to the word that says money moved, never a balance or limit. */
@@ -146,5 +154,9 @@ private val CREDITED = rx("""\b(?:credited|reversed|refunded)\b""")
 
 private val ACCOUNT = rx("""\b(?:a/?c|acc?t|account|card|upi|vpa|wallet|bank|neft|imps)\b""")
 private val ACCOUNT_NUMBER = rx("""(?:\ba/?c|acc?t|account|card|bank)\b[^.\n]{0,15}?[X*]*\d{3,4}\b""")
+
+private val BANK_ACCOUNT = rx("""\b(?:a/?c|acc?t|account)\b""")
+private val CARD_BILL = rx("""\b(?:card|cc)\s+(?:bill|payment|dues)\b|\b(?:to|towards)\s+(?:\w+\s+){0,3}credit\s+card\b""")
+private val CARD_BILL_APP = rx("""cred(?:\.club)?""")
 
 private val REFERENCE = rx("""\b(?:ref(?:erence)?|txn\s*id|upi)(?:\s*no)?\.?\s*[:\-]?\s*(\d{9,})|UPI/P2[AM]/(\d{9,})""")

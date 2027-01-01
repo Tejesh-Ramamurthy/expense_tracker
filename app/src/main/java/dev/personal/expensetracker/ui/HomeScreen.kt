@@ -2,6 +2,7 @@ package dev.personal.expensetracker.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,48 +16,120 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.personal.expensetracker.HomeState
 import dev.personal.expensetracker.data.StoredTransaction
 import dev.personal.expensetracker.sms.Direction
 
-/** Step 3: a plain list to check against the bank. The month total arrives in step 4. */
 @Composable
-fun HomeScreen(state: HomeState, build: Int) {
+fun HomeScreen(state: HomeState, build: Int, onPreviousMonth: () -> Unit, onNextMonth: () -> Unit) {
     val insets = WindowInsets.safeDrawing.asPaddingValues()
-    LazyColumn(
-        Modifier.fillMaxSize().background(AppColors.Background).padding(horizontal = 20.dp),
-        contentPadding = insets,
-    ) {
-        item {
-            Column(Modifier.padding(top = 24.dp, bottom = 32.dp)) {
-                DotLabel("Transactions found")
-                Spacer(Modifier.height(8.dp))
-                Text("${state.transactions.size}", color = AppColors.Text, style = MaterialTheme.typography.displayLarge)
-                Spacer(Modifier.height(8.dp))
-                Label(if (state.importing) "Reading messages…" else "Build $build")
+    val summary = state.summary
+    // A new month starts at the top of its list.
+    key(summary.month) {
+        LazyColumn(
+            Modifier.fillMaxSize().background(AppColors.Background).padding(horizontal = 20.dp),
+            contentPadding = insets,
+        ) {
+            item { Header(state, onPreviousMonth, onNextMonth) }
+            if (summary.days.isEmpty() && !state.importing) {
+                item {
+                    Empty(if (state.anyFound) "No payments in ${formatMonth(summary.month)}" else "No bank messages found yet")
+                }
             }
+            summary.days.forEach { day ->
+                item(key = "day ${day.epochDay}") {
+                    Box(Modifier.padding(top = 24.dp, bottom = 8.dp).semantics { heading() }) { Label(formatDay(day.epochDay)) }
+                }
+                items(day.transactions, key = { it.id }) { TransactionRow(it) }
+            }
+            item { Box(Modifier.padding(vertical = 32.dp)) { Label("Build $build") } }
         }
-        if (state.transactions.isEmpty() && !state.importing) {
-            item { Empty() }
+    }
+}
+
+@Composable
+private fun Header(state: HomeState, onPreviousMonth: () -> Unit, onNextMonth: () -> Unit) {
+    val summary = state.summary
+    Column(Modifier.padding(top = 16.dp, bottom = 16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { DotLabel(formatMonth(summary.month)) }
+            MonthButton("<", "Previous month", state.hasPreviousMonth, onPreviousMonth)
+            Spacer(Modifier.width(8.dp))
+            MonthButton(">", "Next month", state.hasNextMonth, onNextMonth)
         }
-        items(state.transactions, key = { it.id }) { TransactionRow(it) }
+        Spacer(Modifier.height(24.dp))
+        Label("Spent")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                "₹",
+                Modifier.alignByBaseline(),
+                color = AppColors.TextSecondary,
+                style = MaterialTheme.typography.headlineMedium,
+            )
+            val total = MaterialTheme.typography.displayLarge
+            BasicText(
+                formatRupees(summary.spentPaise).drop(1),
+                Modifier.alignByBaseline(),
+                style = total.copy(color = AppColors.Text),
+                maxLines = 1,
+                // Large totals shrink to stay on one line.
+                autoSize = TextAutoSize.StepBased(minFontSize = 24.sp, maxFontSize = total.fontSize),
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Label(if (state.importing) "Reading messages…" else "In +${formatRupees(summary.receivedPaise)}")
+    }
+}
+
+@Composable
+private fun MonthButton(symbol: String, description: String, enabled: Boolean, onClick: () -> Unit) {
+    val shape = MaterialTheme.shapes.small
+    Box(
+        Modifier
+            .size(48.dp)
+            .clip(shape)
+            .border(1.dp, AppColors.Border, shape)
+            .clickable(enabled, role = Role.Button, onClick = onClick)
+            .clearAndSetSemantics {
+                contentDescription = description
+                role = Role.Button
+                if (enabled) onClick { onClick(); true } else disabled()
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(symbol, color = if (enabled) AppColors.Text else AppColors.Border, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
 @Composable
 private fun TransactionRow(transaction: StoredTransaction) {
     val incoming = transaction.direction == Direction.IN
+    val quiet = transaction.isCardBill
     Column {
         HorizontalDivider(color = AppColors.Border)
         Row(
@@ -67,35 +140,33 @@ private fun TransactionRow(transaction: StoredTransaction) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     transaction.merchant ?: "Unknown",
-                    color = if (transaction.merchant == null) AppColors.TextSecondary else AppColors.Text,
+                    color = if (quiet || transaction.merchant == null) AppColors.TextSecondary else AppColors.Text,
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Label(formatDay(transaction.epochDay))
+                if (transaction.isCardBill) Label("Card bill, not counted")
             }
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    (if (incoming) "+" else "") + formatRupees(transaction.amountPaise),
-                    color = AppColors.Text,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                if (incoming) Label("In")
-            }
+            Text(
+                (if (incoming) "+" else "") + formatRupees(transaction.amountPaise),
+                color = if (quiet) AppColors.TextSecondary else AppColors.Text,
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
     }
 }
 
 @Composable
-private fun Empty() {
+private fun Empty(text: String) {
     Box(
         Modifier
             .fillMaxWidth()
+            .padding(top = 16.dp)
             .background(AppColors.Surface, MaterialTheme.shapes.medium)
             .border(1.dp, AppColors.Border, MaterialTheme.shapes.medium)
             .padding(20.dp),
     ) {
-        Text("No bank messages found yet", color = AppColors.Text, style = MaterialTheme.typography.bodyMedium)
+        Text(text, color = AppColors.Text, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
