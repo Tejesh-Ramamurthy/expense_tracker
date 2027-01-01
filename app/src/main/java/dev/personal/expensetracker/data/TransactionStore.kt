@@ -3,17 +3,11 @@ package dev.personal.expensetracker.data
 import androidx.room.withTransaction
 import dev.personal.expensetracker.sms.Direction
 import dev.personal.expensetracker.sms.REPEAT_WINDOW
-import dev.personal.expensetracker.sms.SmsMessage
 import dev.personal.expensetracker.sms.SmsReader
 import dev.personal.expensetracker.sms.SmsResult
 import dev.personal.expensetracker.sms.fingerprint
 import kotlinx.coroutines.flow.Flow
 import java.time.Duration
-import java.time.Instant
-import java.time.ZoneId
-
-/** An SMS as the phone hands it over, with the arrival time in milliseconds. */
-data class IncomingSms(val sender: String, val body: String, val receivedAt: Long)
 
 /** Saves transactions. Safe to call with the same message any number of times. */
 class TransactionStore(private val database: ExpenseDatabase) {
@@ -26,8 +20,7 @@ class TransactionStore(private val database: ExpenseDatabase) {
     }
 
     private suspend fun saveOne(incoming: IncomingSms) {
-        val arrived = Instant.ofEpochMilli(incoming.receivedAt).atZone(ZoneId.systemDefault()).toLocalDateTime()
-        val sms = SmsMessage(incoming.sender, incoming.body, arrived)
+        val sms = incoming.toSmsMessage()
         val fingerprint = sms.fingerprint()
         val existing = dao.findMessage(
             fingerprint,

@@ -124,7 +124,7 @@ class HomeScreenTest {
                 activity.onActivity {
                     it.setContent {
                         val state = HomeState(true, false, summarize(list, YearMonth.of(2026, 12)), hasPreviousMonth = true, anyFound = true)
-                        AppTheme { HomeScreen(state, build = 5, onPreviousMonth = {}, onNextMonth = {}, onOpen = {}) }
+                        AppTheme { HomeScreen(state, build = 5, onPreviousMonth = {}, onNextMonth = {}, onOpen = {}, onShowSkipped = {}) }
                     }
                 }
                 compose.onNodeWithText("CARD BILL, NOT COUNTED").assertIsDisplayed()
@@ -156,6 +156,26 @@ class HomeScreenTest {
             compose.onNodeWithText("ADD").performClick()
             compose.waitUntil(10_000) { compose.onAllNodesWithText("SNACKS").fetchSemanticsNodes().size == 2 }
             compose.onNodeWithText("FOOD").assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun `opens the skipped messages and comes back`() {
+        allowSms()
+        sms("Rs.11 debited from A/c XX1234 at CORNER STALL.", LocalDate.now())
+        sms("USD 20.00 spent using Card XX1234 on FIGMA.", LocalDate.now())
+        sms("Txn of INR 300 on Card XX1234 was declined.", LocalDate.now())
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitFor("SKIPPED MESSAGES")
+            compose.onNodeWithText("SKIPPED MESSAGES").performClick()
+            waitFor("USD 20.00 spent using Card XX1234 on FIGMA.")
+            compose.onNodeWithText("CHECK THESE").assertIsDisplayed()
+            compose.onNodeWithText("SKIPPED ON PURPOSE").assertIsDisplayed()
+            compose.onNodeWithText("PAYMENT FAILED").assertIsDisplayed()
+            compose.onRoot().captureRoboImage("build/screenshots/skipped.png")
+
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            waitFor("CORNER STALL")
         }
     }
 

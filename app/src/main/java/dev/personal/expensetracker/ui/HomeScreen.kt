@@ -30,6 +30,7 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -45,7 +46,7 @@ import dev.personal.expensetracker.HomeState
 import dev.personal.expensetracker.data.Payment
 
 @Composable
-fun HomeScreen(state: HomeState, build: Int, onPreviousMonth: () -> Unit, onNextMonth: () -> Unit, onOpen: (Payment) -> Unit) {
+fun HomeScreen(state: HomeState, build: Int, onPreviousMonth: () -> Unit, onNextMonth: () -> Unit, onOpen: (Payment) -> Unit, onShowSkipped: () -> Unit) {
     val insets = WindowInsets.safeDrawing.asPaddingValues()
     val summary = state.summary
     // A new month starts at the top of its list.
@@ -66,7 +67,12 @@ fun HomeScreen(state: HomeState, build: Int, onPreviousMonth: () -> Unit, onNext
                 }
                 items(day.payments, key = { it.transaction.id }) { PaymentRow(it, onClick = { onOpen(it) }) }
             }
-            item { Box(Modifier.padding(vertical = 32.dp)) { Label("Build $build") } }
+            item {
+                Column(Modifier.padding(vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                    ActionButton("Skipped messages", filled = false, onShowSkipped)
+                    Label("Build $build")
+                }
+            }
         }
     }
 }
@@ -77,9 +83,9 @@ private fun Header(state: HomeState, onPreviousMonth: () -> Unit, onNextMonth: (
     Column(Modifier.padding(top = 16.dp, bottom = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { DotLabel(formatMonth(summary.month)) }
-            MonthButton("<", "Previous month", state.hasPreviousMonth, onPreviousMonth)
+            SquareButton("<", "Previous month", state.hasPreviousMonth, onPreviousMonth)
             Spacer(Modifier.width(8.dp))
-            MonthButton(">", "Next month", state.hasNextMonth, onNextMonth)
+            SquareButton(">", "Next month", state.hasNextMonth, onNextMonth)
         }
         Spacer(Modifier.height(24.dp))
         Label("Spent")
@@ -106,7 +112,7 @@ private fun Header(state: HomeState, onPreviousMonth: () -> Unit, onNextMonth: (
 }
 
 @Composable
-private fun MonthButton(symbol: String, description: String, enabled: Boolean, onClick: () -> Unit) {
+internal fun SquareButton(symbol: String, description: String, enabled: Boolean, onClick: () -> Unit) {
     val shape = MaterialTheme.shapes.small
     Box(
         Modifier
@@ -178,6 +184,6 @@ internal fun DotLabel(text: String) {
 }
 
 @Composable
-internal fun Label(text: String) {
-    Text(text.uppercase(), color = AppColors.TextSecondary, style = MaterialTheme.typography.labelMedium)
+internal fun Label(text: String, color: Color = AppColors.TextSecondary) {
+    Text(text.uppercase(), color = color, style = MaterialTheme.typography.labelMedium)
 }

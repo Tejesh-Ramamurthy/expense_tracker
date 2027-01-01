@@ -160,3 +160,9 @@ private val CARD_BILL = rx("""\b(?:card|cc)\s+(?:bill|payment|dues)\b|\b(?:to|to
 private val CARD_BILL_APP = rx("""cred(?:\.club)?""")
 
 private val REFERENCE = rx("""\b(?:ref(?:erence)?|txn\s*id|upi)(?:\s*no)?\.?\s*[:\-]?\s*(\d{9,})|UPI/P2[AM]/(\d{9,})""")
+
+/** True if the text has an amount of money in it, in any currency. */
+fun mentionsMoney(text: String): Boolean = ANY_MONEY.any { it.containsMatchIn(text) }
+
+private val ANY_MONEY =
+    listOf(AMOUNT, BARE_AMOUNT, rx("""\b(?:USD|EUR|GBP|AED|SGD|AUD|CAD|JPY|THB)\s*\d|[$€£]\s*\d|\d\s*(?:rupees\b|/-)"""))

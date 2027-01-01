@@ -66,7 +66,7 @@ fun PermissionScreen(blocked: Boolean, onAllow: () -> Unit, onOpenAppInfo: () ->
 private fun Body(text: String) = Text(text, color = AppColors.Text, style = MaterialTheme.typography.bodyMedium)
 
 @Composable
-private fun ActionButton(text: String, filled: Boolean, onClick: () -> Unit) {
+internal fun ActionButton(text: String, filled: Boolean, onClick: () -> Unit) {
     val shape = MaterialTheme.shapes.medium
     Box(
         Modifier

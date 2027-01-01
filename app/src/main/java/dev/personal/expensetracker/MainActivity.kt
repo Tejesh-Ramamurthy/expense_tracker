@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -23,6 +24,7 @@ import dev.personal.expensetracker.ui.AppTheme
 import dev.personal.expensetracker.ui.CategorySheet
 import dev.personal.expensetracker.ui.HomeScreen
 import dev.personal.expensetracker.ui.PermissionScreen
+import dev.personal.expensetracker.ui.SkippedScreen
 import dev.personal.expensetracker.widget.EXTRA_PAYMENT_ID
 
 class MainActivity : ComponentActivity() {
@@ -37,19 +39,25 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) openTappedPayment(intent)
         setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
+            val skipped by viewModel.skipped.collectAsStateWithLifecycle()
             var refused by rememberSaveable { mutableStateOf(false) }
             val permission = rememberLauncherForActivityResult(RequestMultiplePermissions()) { answers ->
                 refused = !answers.values.all { it }
                 viewModel.refresh()
             }
             AppTheme {
-                if (state.smsAllowed) {
+                val openSkipped = skipped
+                if (state.smsAllowed && openSkipped != null) {
+                    BackHandler(onBack = viewModel::hideSkipped)
+                    SkippedScreen(openSkipped.messages, onBack = viewModel::hideSkipped)
+                } else if (state.smsAllowed) {
                     HomeScreen(
                         state,
                         build = BuildConfig.VERSION_CODE,
                         onPreviousMonth = { viewModel.changeMonth(-1) },
                         onNextMonth = { viewModel.changeMonth(1) },
                         onOpen = { viewModel.edit(it.transaction.id) },
+                        onShowSkipped = viewModel::showSkipped,
                     )
                     state.editing?.let { payment ->
                         CategorySheet(
@@ -80,7 +88,9 @@ class MainActivity : ComponentActivity() {
 
     /** A tap on a payment in the widget opens its category sheet. */
     private fun openTappedPayment(intent: Intent) {
-        if (intent.hasExtra(EXTRA_PAYMENT_ID)) viewModel.edit(intent.getLongExtra(EXTRA_PAYMENT_ID, 0))
+        if (!intent.hasExtra(EXTRA_PAYMENT_ID)) return
+        viewModel.hideSkipped()
+        viewModel.edit(intent.getLongExtra(EXTRA_PAYMENT_ID, 0))
     }
 
     override fun onResume() {

@@ -6,6 +6,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.personal.expensetracker.data.Payment
+import dev.personal.expensetracker.data.SkippedMessage
 import dev.personal.expensetracker.widget.updateWidget
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -30,6 +31,9 @@ data class HomeState(
     val categories: List<String> = emptyList(),
 )
 
+/** [messages] is null while they are being read. */
+data class Skipped(val messages: List<SkippedMessage>?)
+
 val SMS_PERMISSIONS = arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS)
 
 class HomeViewModel(private val app: ExpenseApp) : ViewModel() {
@@ -50,6 +54,21 @@ class HomeViewModel(private val app: ExpenseApp) : ViewModel() {
             SharingStarted.WhileSubscribed(5_000),
             HomeState(view.value.smsAllowed, importing = true, MonthSummary(view.value.currentMonth)),
         )
+
+    /** Null while the skipped messages screen is closed. */
+    val skipped: StateFlow<Skipped?> get() = openSkipped
+    private val openSkipped = MutableStateFlow<Skipped?>(null)
+
+    fun showSkipped() {
+        val loading = Skipped(messages = null)
+        openSkipped.value = loading
+        // If the screen was closed in the meantime, leave it closed.
+        viewModelScope.launch { openSkipped.compareAndSet(loading, Skipped(app.skippedMessages.find())) }
+    }
+
+    fun hideSkipped() {
+        openSkipped.value = null
+    }
 
     private fun homeState(view: View, payments: List<Payment>, categories: List<String>): HomeState {
         val month = view.currentMonth.minusMonths(view.monthsBack)

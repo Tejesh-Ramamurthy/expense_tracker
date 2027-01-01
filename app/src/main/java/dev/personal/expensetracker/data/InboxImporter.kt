@@ -1,7 +1,6 @@
 package dev.personal.expensetracker.data
 
 import android.content.Context
-import android.provider.Telephony.Sms
 import androidx.core.content.edit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -35,21 +34,12 @@ class InboxImporter(private val context: Context, private val store: Transaction
     private suspend fun readSince(since: Long): Long {
         var newest = 0L
         val batch = mutableListOf<IncomingSms>()
-        context.contentResolver.query(
-            Sms.Inbox.CONTENT_URI,
-            arrayOf(Sms.ADDRESS, Sms.BODY, Sms.DATE),
-            "${Sms.DATE} >= ?",
-            arrayOf(since.toString()),
-            "${Sms.DATE} ASC",
-        )?.use { rows ->
-            while (rows.moveToNext()) {
-                val receivedAt = rows.getLong(2)
-                newest = maxOf(newest, receivedAt)
-                batch += IncomingSms(rows.getString(0) ?: continue, rows.getString(1) ?: continue, receivedAt)
-                if (batch.size == BATCH) {
-                    store.save(batch)
-                    batch.clear()
-                }
+        context.forEachInboxSms(since) { sms ->
+            newest = maxOf(newest, sms.receivedAt)
+            batch += sms
+            if (batch.size == BATCH) {
+                store.save(batch)
+                batch.clear()
             }
         }
         store.save(batch)
