@@ -1,0 +1,56 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SIGNING_KEY_BASE64: ${{ secrets.SIGNING_KEY_BASE64 }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Load the signing key
+        if: env.SIGNING_KEY_BASE64 != ''
+        run: |
+          printf '%s' "$SIGNING_KEY_BASE64" | base64 --decode > "$RUNNER_TEMP/signing.p12"
+          echo "SIGNING_KEY_FILE=$RUNNER_TEMP/signing.p12" >> "$GITHUB_ENV"
+
+      - name: Test and build
+        run: ./gradlew testDebugUnitTest assembleRelease
+
+      - name: Check the APK cannot use the internet
+        run: |
+          aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          permissions=$("$aapt2" dump permissions app/build/outputs/apk/release/*.apk)
+          echo "$permissions"
+          if grep -qE 'permission\.(INTERNET|ACCESS_NETWORK_STATE)' <<< "$permissions"; then
+            echo "::error::The APK asks for network access"
+            exit 1
+          fi
+
+      # Without the key an APK could not be updated later, so none is published.
+      - name: No signing key yet
+        if: env.SIGNING_KEY_BASE64 == ''
+        run: echo "::warning::Tests and build passed, but there is no APK to download until the SIGNING_KEY_BASE64 secret is added."
+
+      - name: Name the APK
+        if: env.SIGNING_KEY_BASE64 != ''
+        run: cp app/build/outputs/apk/release/app-release.apk "expenses-build-${{ github.run_number }}.apk"
+      - uses: actions/upload-artifact@v7
+        if: env.SIGNING_KEY_BASE64 != ''
+        with:
+          path: expenses-build-${{ github.run_number }}.apk
+          archive: false
+          if-no-files-found: error
