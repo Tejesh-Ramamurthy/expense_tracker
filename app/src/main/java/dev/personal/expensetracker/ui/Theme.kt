@@ -49,6 +49,7 @@ private val typography = Typography(
     // The currency sign beside it. Doto has no rupee glyph, so this is Space Mono.
     headlineMedium = TextStyle(fontFamily = SpaceMono, fontSize = 28.sp, lineHeight = 36.sp),
     bodyMedium = TextStyle(fontFamily = SpaceMono, fontSize = 14.sp, lineHeight = 20.sp),
+    bodySmall = TextStyle(fontFamily = SpaceMono, fontSize = 12.sp, lineHeight = 18.sp),
     // Uppercase labels
     labelMedium = TextStyle(fontFamily = SpaceMono, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 1.sp),
 )

@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.personal.expensetracker.ui.AppTheme
+import dev.personal.expensetracker.ui.CategorySheet
 import dev.personal.expensetracker.ui.HomeScreen
 import dev.personal.expensetracker.ui.PermissionScreen
 
@@ -46,7 +47,17 @@ class MainActivity : ComponentActivity() {
                         build = BuildConfig.VERSION_CODE,
                         onPreviousMonth = { viewModel.changeMonth(-1) },
                         onNextMonth = { viewModel.changeMonth(1) },
+                        onOpen = { viewModel.edit(it.transaction.id) },
                     )
+                    state.editing?.let { payment ->
+                        CategorySheet(
+                            payment,
+                            categories = state.categories,
+                            onPick = { viewModel.choose(payment, it) },
+                            onAdd = { viewModel.addAndChoose(payment, it) },
+                            onClose = { viewModel.edit(null) },
+                        )
+                    }
                 } else {
                     PermissionScreen(
                         blocked = refused,

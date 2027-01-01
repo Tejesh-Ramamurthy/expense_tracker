@@ -42,11 +42,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.personal.expensetracker.HomeState
-import dev.personal.expensetracker.data.StoredTransaction
+import dev.personal.expensetracker.data.Payment
 import dev.personal.expensetracker.sms.Direction
 
 @Composable
-fun HomeScreen(state: HomeState, build: Int, onPreviousMonth: () -> Unit, onNextMonth: () -> Unit) {
+fun HomeScreen(state: HomeState, build: Int, onPreviousMonth: () -> Unit, onNextMonth: () -> Unit, onOpen: (Payment) -> Unit) {
     val insets = WindowInsets.safeDrawing.asPaddingValues()
     val summary = state.summary
     // A new month starts at the top of its list.
@@ -65,7 +65,7 @@ fun HomeScreen(state: HomeState, build: Int, onPreviousMonth: () -> Unit, onNext
                 item(key = "day ${day.epochDay}") {
                     Box(Modifier.padding(top = 24.dp, bottom = 8.dp).semantics { heading() }) { Label(formatDay(day.epochDay)) }
                 }
-                items(day.transactions, key = { it.id }) { TransactionRow(it) }
+                items(day.payments, key = { it.transaction.id }) { PaymentRow(it, onClick = { onOpen(it) }) }
             }
             item { Box(Modifier.padding(vertical = 32.dp)) { Label("Build $build") } }
         }
@@ -127,13 +127,14 @@ private fun MonthButton(symbol: String, description: String, enabled: Boolean, o
 }
 
 @Composable
-private fun TransactionRow(transaction: StoredTransaction) {
+private fun PaymentRow(payment: Payment, onClick: () -> Unit) {
+    val transaction = payment.transaction
     val incoming = transaction.direction == Direction.IN
-    val quiet = transaction.isCardBill
+    val quiet = !payment.isCounted
     Column {
         HorizontalDivider(color = AppColors.Border)
         Row(
-            Modifier.fillMaxWidth().padding(vertical = 14.dp),
+            Modifier.fillMaxWidth().clickable(onClickLabel = "Change category", onClick = onClick).padding(vertical = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -145,7 +146,13 @@ private fun TransactionRow(transaction: StoredTransaction) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (transaction.isCardBill) Label("Card bill, not counted")
+                Label(
+                    when {
+                        payment.isCounted -> payment.category ?: "Uncategorized"
+                        transaction.isCardBill -> "Card bill, not counted"
+                        else -> "${payment.category}, not counted"
+                    },
+                )
             }
             Text(
                 (if (incoming) "+" else "") + formatRupees(transaction.amountPaise),

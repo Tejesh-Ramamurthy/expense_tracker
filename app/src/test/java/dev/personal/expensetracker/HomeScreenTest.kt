@@ -2,6 +2,10 @@ package dev.personal.expensetracker
 
 import android.Manifest
 import androidx.activity.compose.setContent
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -102,25 +106,51 @@ class HomeScreenTest {
     @Test
     fun `pictures of the month screen`() {
         val payments = listOf(
-            transaction(649_00, "2026-12-05", merchant = "A VERY LONG RESTAURANT NAME AND COMPANY"),
-            transaction(120_50, "2026-12-05", merchant = "chaipoint"),
-            transaction(12_450_00, "2026-12-04", merchant = "CRED", isCardBill = true),
-            transaction(275_00, "2026-12-04", merchant = null),
-            transaction(1_250_00, "2026-12-02", merchant = "HOME CENTRE"),
-            transaction(85_000_00, "2026-12-01", Direction.IN, "DEMO STUDIO"),
+            payment(649_00, "2026-12-05", merchant = "A VERY LONG RESTAURANT NAME AND COMPANY", category = "Food"),
+            payment(120_50, "2026-12-05", merchant = "chaipoint", category = "Food"),
+            payment(12_450_00, "2026-12-04", merchant = "CRED", category = "Transfers", isCardBill = true),
+            payment(275_00, "2026-12-04", merchant = null),
+            payment(1_250_00, "2026-12-02", merchant = "HOME CENTRE", category = "Shopping"),
+            payment(85_000_00, "2026-12-01", Direction.IN, "DEMO STUDIO"),
         )
-        val huge = payments + transaction(12_34_567_89, "2026-12-01", merchant = "CAR DEALER")
+        val huge = payments + payment(12_34_567_89, "2026-12-01", merchant = "CAR DEALER")
         ActivityScenario.launch(MainActivity::class.java).use { activity ->
             for ((name, list) in listOf("month" to payments, "month-large" to huge)) {
                 activity.onActivity {
                     it.setContent {
                         val state = HomeState(true, false, summarize(list, YearMonth.of(2026, 12)), hasPreviousMonth = true, anyFound = true)
-                        AppTheme { HomeScreen(state, build = 4, onPreviousMonth = {}, onNextMonth = {}) }
+                        AppTheme { HomeScreen(state, build = 5, onPreviousMonth = {}, onNextMonth = {}, onOpen = {}) }
                     }
                 }
                 compose.onNodeWithText("CARD BILL, NOT COUNTED").assertIsDisplayed()
                 compose.onRoot().captureRoboImage("build/screenshots/$name.png")
             }
+        }
+    }
+
+    @Test
+    fun `tapping a payment sets its merchant's category`() {
+        allowSms()
+        val today = LocalDate.now()
+        sms("Rs.11 debited from A/c XX1234 at CORNER STALL.", today)
+        sms("Rs.12 debited from A/c XX1234 at CORNER STALL.", today)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitFor("₹11")
+            compose.onAllNodesWithText("UNCATEGORIZED").assertCountEquals(2)
+
+            compose.onNodeWithText("₹11").performClick()
+            waitFor("GROCERIES")
+            compose.onNodeWithText("GROCERIES").performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("GROCERIES").fetchSemanticsNodes().size == 2 }
+            compose.onNodeWithText("FOOD").assertDoesNotExist()
+
+            compose.onNodeWithText("₹12").performClick()
+            waitFor("+ NEW CATEGORY")
+            compose.onNodeWithText("+ NEW CATEGORY").performClick()
+            compose.onNode(hasSetTextAction()).performTextInput("Snacks")
+            compose.onNodeWithText("ADD").performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("SNACKS").fetchSemanticsNodes().size == 2 }
+            compose.onNodeWithText("FOOD").assertDoesNotExist()
         }
     }
 }
