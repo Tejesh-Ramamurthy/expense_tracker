@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "expense-tracker"
-include(":app")
+include(":app", ":sms")

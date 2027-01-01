@@ -28,7 +28,7 @@ jobs:
           echo "SIGNING_KEY_FILE=$RUNNER_TEMP/signing.p12" >> "$GITHUB_ENV"
 
       - name: Test and build
-        run: ./gradlew testDebugUnitTest assembleRelease
+        run: ./gradlew :sms:test testDebugUnitTest assembleRelease
 
       - name: Check the APK cannot use the internet
         run: |
