@@ -1,21 +1,62 @@
 package dev.personal.expensetracker
 
+import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
+import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.personal.expensetracker.ui.AppTheme
 import dev.personal.expensetracker.ui.HomeScreen
+import dev.personal.expensetracker.ui.PermissionScreen
 
 class MainActivity : ComponentActivity() {
+    private val viewModel: HomeViewModel by viewModels {
+        viewModelFactory { initializer { HomeViewModel(application as ExpenseApp) } }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val bars = SystemBarStyle.dark(Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         super.onCreate(savedInstanceState)
         setContent {
-            AppTheme { HomeScreen(build = BuildConfig.VERSION_CODE) }
+            val state by viewModel.state.collectAsStateWithLifecycle()
+            var refused by rememberSaveable { mutableStateOf(false) }
+            val permission = rememberLauncherForActivityResult(RequestMultiplePermissions()) { answers ->
+                refused = !answers.values.all { it }
+                viewModel.refresh()
+            }
+            AppTheme {
+                if (state.smsAllowed) {
+                    HomeScreen(state, build = BuildConfig.VERSION_CODE)
+                } else {
+                    PermissionScreen(
+                        blocked = refused,
+                        onAllow = { permission.launch(SMS_PERMISSIONS) },
+                        onOpenAppInfo = {
+                            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+                        },
+                    )
+                }
+            }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.refresh()
     }
 }

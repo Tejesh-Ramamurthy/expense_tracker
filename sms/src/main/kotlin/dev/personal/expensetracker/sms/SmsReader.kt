@@ -1,6 +1,7 @@
 package dev.personal.expensetracker.sms
 
 import java.math.BigDecimal
+import java.security.MessageDigest
 import java.time.Duration
 
 /** Turns one SMS into a transaction, or says why it isn't one. */
@@ -75,11 +76,19 @@ object SmsReader {
     private fun skip(reason: SkipReason) = SmsResult.Skipped(reason)
 }
 
+/** How far apart two deliveries of the same message can be. */
+val REPEAT_WINDOW: Duration = Duration.ofMinutes(10)
+
 /** True when the network delivered the same message twice, perhaps by another route. */
 fun SmsMessage.isRepeatOf(other: SmsMessage): Boolean =
-    bankCode() == other.bankCode() &&
-        body.squash() == other.body.squash() &&
-        Duration.between(receivedAt, other.receivedAt).abs() <= Duration.ofMinutes(10)
+    fingerprint() == other.fingerprint() &&
+        Duration.between(receivedAt, other.receivedAt).abs() <= REPEAT_WINDOW
+
+/** Identifies a message by bank and text, without keeping the text itself. */
+fun SmsMessage.fingerprint(): String =
+    MessageDigest.getInstance("SHA-256")
+        .digest("${bankCode()}\n${body.squash()}".toByteArray())
+        .joinToString("") { "%02x".format(it) }
 
 /** "VM-MYBANK-S" and "AD-MYBANK" are the same bank: the ends only describe the route. */
 private fun SmsMessage.bankCode() =
