@@ -41,11 +41,18 @@ data class StoredTransaction(
     val bank: String? = null,
     val accountDigits: String? = null,
     val paymentType: PaymentType? = null,
-    /** Corrections made by hand. They win over what the SMS says, and reading it again never touches them. */
+    /**
+     * Corrections made by hand. They win over what the SMS says, and reading it again never touches them.
+     * An empty bank or account means it was corrected to unknown.
+     */
     val bankFix: String? = null,
     val accountDigitsFix: String? = null,
     val paymentTypeFix: PaymentType? = null,
-)
+) {
+    val knownBank: String? get() = (bankFix ?: bank)?.ifEmpty { null }
+    val knownDigits: String? get() = (accountDigitsFix ?: accountDigits)?.ifEmpty { null }
+    val knownType: PaymentType? get() = paymentTypeFix ?: paymentType
+}
 
 /** The category picked for a merchant. Covers its past and future payments alike. */
 @Entity(tableName = "merchant_choices")
@@ -74,6 +81,12 @@ interface TransactionDao {
 
     @Update
     suspend fun update(transaction: StoredTransaction)
+
+    @Query("UPDATE transactions SET bankFix = :bank, accountDigitsFix = :digits WHERE id = :id")
+    suspend fun fixAccount(id: Long, bank: String?, digits: String?)
+
+    @Query("UPDATE transactions SET paymentTypeFix = :type WHERE id = :id")
+    suspend fun fixType(id: Long, type: PaymentType?)
 
     @Query("SELECT * FROM transactions WHERE id = :id")
     suspend fun find(id: Long): StoredTransaction?

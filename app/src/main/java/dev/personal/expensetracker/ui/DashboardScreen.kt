@@ -35,11 +35,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.personal.expensetracker.CategoryTotal
 import dev.personal.expensetracker.Comparison
+import dev.personal.expensetracker.Filter
 import dev.personal.expensetracker.HomeState
 import dev.personal.expensetracker.MerchantTotal
 import dev.personal.expensetracker.Settings
+import dev.personal.expensetracker.TypeFilter
+import dev.personal.expensetracker.data.CategoryIcon
 import dev.personal.expensetracker.data.Payment
 import kotlin.math.absoluteValue
 
@@ -51,6 +53,8 @@ class DashboardActions(
     val onShowAll: () -> Unit = {},
     /** Null asks for the payments without a category. */
     val onShowCategory: (String?) -> Unit = {},
+    val onFilter: (Filter) -> Unit = {},
+    val onExport: () -> Unit = {},
     val onMonthStart: (Int) -> Unit = {},
     val onShowSkipped: () -> Unit = {},
 )
@@ -65,6 +69,7 @@ fun DashboardScreen(state: HomeState, build: Int, actions: DashboardActions) {
             contentPadding = WindowInsets.safeDrawing.asPaddingValues(),
         ) {
             item { Header(state, actions) }
+            item { FilterButton(state.filter, state.accounts, actions.onFilter) }
             if (state.summary.days.isEmpty() && !state.importing) {
                 item {
                     Empty(if (state.anyFound) "No payments in ${formatPeriod(state.summary.period)}" else "No bank messages found yet")
@@ -73,7 +78,12 @@ fun DashboardScreen(state: HomeState, build: Int, actions: DashboardActions) {
             if (board.uncategorized > 0) {
                 item { Uncategorized(board.uncategorized, onClick = { actions.onShowCategory(null) }) }
             }
-            section("Where it went", board.categories) { CategoryBar(it, onClick = { actions.onShowCategory(it.name) }) }
+            section("Where it went", board.categories) { Bar(it.name ?: "Uncategorized", it.paise, it.share, it.icon) { actions.onShowCategory(it.name) } }
+            section("How you paid", board.types) { total ->
+                Bar(formatPaymentType(total.type), total.paise, total.share) {
+                    actions.onFilter(state.filter.copy(type = TypeFilter(total.type)))
+                }
+            }
             section("Top merchants", board.merchants) { MerchantRow(it) }
             section("Biggest expenses", board.biggest) { PaymentRow(it, showDay = true, onClick = { actions.onOpen(it) }) }
             section("Recent", board.recent) { PaymentRow(it, showDay = true, onClick = { actions.onOpen(it) }) }
@@ -151,7 +161,7 @@ private fun Uncategorized(count: Int, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(top = 8.dp)
+            .padding(top = 16.dp)
             .clip(shape)
             .background(AppColors.Surface)
             .border(1.dp, AppColors.Border, shape)
@@ -165,19 +175,19 @@ private fun Uncategorized(count: Int, onClick: () -> Unit) {
 }
 
 @Composable
-private fun CategoryBar(total: CategoryTotal, onClick: () -> Unit) {
+private fun Bar(name: String, paise: Long, share: Float, icon: CategoryIcon? = null, onClick: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().clickable(onClickLabel = "Show payments", onClick = onClick).padding(vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            CategoryImage(total.icon)
-            Box(Modifier.weight(1f)) { Label(total.name ?: "Uncategorized", AppColors.Text) }
-            Label(formatShare(total.share))
-            Text(formatRupees(total.paise), color = AppColors.Text, style = MaterialTheme.typography.bodyMedium)
+            if (icon != null) CategoryImage(icon)
+            Box(Modifier.weight(1f)) { Label(name, AppColors.Text) }
+            Label(formatShare(share))
+            Text(formatRupees(paise), color = AppColors.Text, style = MaterialTheme.typography.bodyMedium)
         }
         Box(Modifier.fillMaxWidth().height(4.dp).clip(MaterialTheme.shapes.small).background(AppColors.Border)) {
-            Box(Modifier.fillMaxWidth(total.share).fillMaxHeight().clip(MaterialTheme.shapes.small).background(AppColors.Text))
+            Box(Modifier.fillMaxWidth(share).fillMaxHeight().clip(MaterialTheme.shapes.small).background(AppColors.Text))
         }
     }
 }
@@ -217,6 +227,7 @@ private fun Footer(startDay: Int, build: Int, actions: DashboardActions) {
                 }
             }
         }
+        ActionButton("Export to CSV", filled = false, actions.onExport)
         ActionButton("Skipped messages", filled = false, actions.onShowSkipped)
         Label("Build $build")
     }

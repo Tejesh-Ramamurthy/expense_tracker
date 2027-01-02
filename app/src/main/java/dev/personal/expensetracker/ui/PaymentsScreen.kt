@@ -42,13 +42,22 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.personal.expensetracker.Filter
 import dev.personal.expensetracker.HomeState
 import dev.personal.expensetracker.Listing
 import dev.personal.expensetracker.data.Payment
 
 /** Every payment of a month, or only those of one category. */
 @Composable
-fun PaymentsScreen(state: HomeState, listing: Listing, onBack: () -> Unit, onPreviousMonth: () -> Unit, onNextMonth: () -> Unit, onOpen: (Payment) -> Unit) {
+fun PaymentsScreen(
+    state: HomeState,
+    listing: Listing,
+    onBack: () -> Unit,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+    onFilter: (Filter) -> Unit,
+    onOpen: (Payment) -> Unit,
+) {
     // Another month starts at the top of its list.
     key(state.summary.period) {
         LazyColumn(
@@ -62,6 +71,7 @@ fun PaymentsScreen(state: HomeState, listing: Listing, onBack: () -> Unit, onPre
                     DotLabel(formatPeriod(state.summary.period))
                     Text(listing.title, color = AppColors.Text, style = MaterialTheme.typography.headlineLarge)
                     Label("${countPayments(listing.days.sumOf { it.payments.size })}, ${formatRupees(listing.spentPaise)} spent")
+                    FilterButton(state.filter, state.accounts, onFilter)
                 }
             }
             if (listing.days.isEmpty()) item { Empty("No payments here") }

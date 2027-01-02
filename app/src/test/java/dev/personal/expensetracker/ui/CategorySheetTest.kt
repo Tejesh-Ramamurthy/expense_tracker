@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
+import dev.personal.expensetracker.Account
 import dev.personal.expensetracker.MainActivity
 import dev.personal.expensetracker.data.Category
 import dev.personal.expensetracker.data.CategoryIcon
@@ -38,13 +39,19 @@ import org.robolectric.annotation.GraphicsMode
 class CategorySheetTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
+    private val fixes = mutableListOf<Any?>()
     private val added = mutableListOf<Pair<String, CategoryIcon?>>()
 
     private fun show(payment: Payment) = compose.activity.runOnUiThread {
         compose.activity.setContent {
             AppTheme {
                 Box(Modifier.background(AppColors.Surface)) {
-                    CategoryPicker(payment, Categories.BUILT_IN.map { Category(it) } + Category("Pets", CategoryIcon.PETS), onPick = {}, onAdd = { name, icon -> added += name to icon })
+                    CategoryPicker(
+                        payment, Categories.BUILT_IN.map { Category(it) } + Category("Pets", CategoryIcon.PETS),
+                        accounts = listOf(Account("SBI", "5678"), Account(null, null)),
+                        onPick = {}, onAdd = { name, icon -> added += name to icon },
+                        onFixAccount = { fixes += it }, onFixType = { fixes += it },
+                    )
                 }
             }
         }
@@ -90,6 +97,30 @@ class CategorySheetTest {
         compose.onNodeWithContentDescription("Dumbbell").performScrollTo().performClick().assertIsSelected()
         compose.onNodeWithText("ADD").performScrollTo().performClick()
         assertEquals(listOf("Gym" to CategoryIcon.FITNESS), added)
+    }
+
+    @Test
+    fun `the account can be corrected to a known one or a new one`() {
+        showSource { this }
+        compose.onNodeWithText("ACCOUNT").performClick()
+        compose.onRoot().captureRoboImage("build/screenshots/sheet-account.png")
+        compose.onNodeWithText("SBI 5678").performClick()
+        compose.onNodeWithText("ACCOUNT").performClick()
+        compose.onNodeWithText("+ OTHER ACCOUNT").performClick()
+        compose.onNodeWithContentDescription("Bank").performTextInput("My Bank")
+        compose.onNodeWithContentDescription("Last 4 digits").performTextInput("99-99x1")
+        compose.onNodeWithText("SAVE ACCOUNT").performScrollTo().performClick()
+        assertEquals(listOf(Account("SBI", "5678"), Account("My Bank", "9999")), fixes)
+    }
+
+    @Test
+    fun `the payment type can be corrected, and a correction undone`() {
+        showSource { copy(paymentTypeFix = PaymentType.UPI) }
+        compose.onNodeWithText("PAID BY").performClick()
+        compose.onNodeWithText("DEBIT CARD").performClick()
+        compose.onNodeWithText("PAID BY").performClick()
+        compose.onNodeWithText("UNDO MY CHANGE").performClick()
+        assertEquals(listOf(PaymentType.DEBIT_CARD, null), fixes)
     }
 
     @Test

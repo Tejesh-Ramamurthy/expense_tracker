@@ -1,12 +1,15 @@
 package dev.personal.expensetracker
 
 import android.Manifest
+import android.app.Activity
+import android.net.Uri
 import android.content.Intent
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.onAllNodesWithText
@@ -24,6 +27,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import dev.personal.expensetracker.data.FakeInbox
 import dev.personal.expensetracker.data.IncomingSms
 import dev.personal.expensetracker.sms.Direction
+import dev.personal.expensetracker.sms.PaymentType
 import dev.personal.expensetracker.ui.AppTheme
 import dev.personal.expensetracker.ui.DashboardActions
 import dev.personal.expensetracker.ui.DashboardScreen
@@ -44,6 +48,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowContentResolver
+import java.io.ByteArrayOutputStream
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
@@ -147,7 +152,7 @@ class HomeScreenTest {
                 activity.onActivity {
                     it.setContent {
                         val state = HomeState(true, false, summarize(list, Period(YearMonth.of(2026, 12))), hasPreviousMonth = true, anyFound = true)
-                        AppTheme { PaymentsScreen(state, Listing("All payments", state.summary.spentPaise, state.summary.days), {}, {}, {}, {}) }
+                        AppTheme { PaymentsScreen(state, Listing("All payments", state.summary.spentPaise, state.summary.days), {}, {}, {}, {}, {}) }
                     }
                 }
                 compose.onNodeWithText("CARD BILL, NOT COUNTED").assertIsDisplayed()
@@ -160,11 +165,11 @@ class HomeScreenTest {
     @Config(qualifiers = "w412dp-h2600dp-420dpi")
     fun `picture of the dashboard`() {
         val payments = listOf(
-            payment(649_00, "2026-12-05", merchant = "A VERY LONG RESTAURANT NAME AND COMPANY", category = "Food"),
-            payment(120_50, "2026-12-05", merchant = "chaipoint", category = "Food"),
+            payment(649_00, "2026-12-05", merchant = "A VERY LONG RESTAURANT NAME AND COMPANY", category = "Food").from("SBI", "5678", PaymentType.UPI),
+            payment(120_50, "2026-12-05", merchant = "chaipoint", category = "Food").from("SBI", "5678", PaymentType.UPI),
             payment(12_450_00, "2026-12-04", merchant = "CRED", category = "Transfers", isCardBill = true),
             payment(275_00, "2026-12-04", merchant = null),
-            payment(12_250_00, "2026-12-02", merchant = "HOME CENTRE", category = "Shopping"),
+            payment(12_250_00, "2026-12-02", merchant = "HOME CENTRE", category = "Shopping").from("HDFC Bank", "1234", PaymentType.CREDIT_CARD),
             payment(40_00, "2026-12-02", merchant = "METRO RAIL", category = "Transport"),
             payment(85_000_00, "2026-12-01", Direction.IN, "DEMO STUDIO"),
             payment(9_800_00, "2026-11-03", merchant = "CROMA", category = "Shopping"),
@@ -198,6 +203,49 @@ class HomeScreenTest {
             compose.onNodeWithText("SWIGGY").assertDoesNotExist()
             scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
             waitFor("1 UNCATEGORIZED")
+        }
+    }
+
+    @Test
+    fun `filters by payment type, and exports just those rows to a file`() {
+        allowSms()
+        val today = LocalDate.now()
+        sms("Rs.11 debited from A/c XX1234 at CORNER STALL via UPI.", today)
+        sms("Rs.22 spent on your Credit Card XX9999 at CARD SHOP.", today)
+        sms("Rs.33 debited from A/c XX1234 at OLD STALL via UPI.", today.minusMonths(2))
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitFor("33") // 11 + 22 this month
+            compose.onNodeWithText("ALL ACCOUNTS AND TYPES").performClick()
+            waitFor("ALL TYPES")
+            compose.onNode(hasText("UPI") and isSelectable()).performClick()
+            compose.onNodeWithText("DONE").performClick()
+            waitFor("11")
+
+            scrollTo("EXPORT TO CSV")
+            compose.onNodeWithText("EXPORT TO CSV").performClick()
+            waitFor("SAVE 1 PAYMENT")
+            compose.onNodeWithText("CUSTOM").performClick()
+            compose.onNodeWithText("FROM", substring = true).assertIsDisplayed()
+            compose.onRoot().captureRoboImage("build/screenshots/export.png")
+            compose.onNodeWithText("FROM", substring = true).performClick()
+            waitFor("OK")
+            compose.onNodeWithText("OK").performClick()
+            compose.onNodeWithText("SAVE 1 PAYMENT").assertIsDisplayed()
+            compose.onNodeWithText("ALL TIME").performClick()
+            compose.onNodeWithText("SAVE 2 PAYMENTS").performClick()
+
+            val file = Uri.parse("content://files/expenses.csv")
+            val written = ByteArrayOutputStream()
+            scenario.onActivity {
+                shadowOf(it.contentResolver).registerOutputStream(file, written)
+                val request = shadowOf(it).nextStartedActivityForResult
+                assertEquals(Intent.ACTION_CREATE_DOCUMENT, request.intent.action)
+                assertEquals("expenses-all.csv", request.intent.getStringExtra(Intent.EXTRA_TITLE))
+                shadowOf(it).receiveResult(request.intent, Activity.RESULT_OK, Intent().setData(file))
+            }
+            compose.waitUntil(10_000) { written.size() > 0 }
+            val rows = written.toString("UTF-8").trim().lines().drop(1)
+            assertEquals(listOf("11.00", "33.00"), rows.map { it.split(",")[1] })
         }
     }
 

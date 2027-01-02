@@ -1,7 +1,9 @@
 package dev.personal.expensetracker.data
 
 import androidx.room.withTransaction
+import dev.personal.expensetracker.Account
 import dev.personal.expensetracker.sms.Direction
+import dev.personal.expensetracker.sms.PaymentType
 import dev.personal.expensetracker.sms.REPEAT_WINDOW
 import dev.personal.expensetracker.sms.SmsReader
 import dev.personal.expensetracker.sms.SmsResult
@@ -19,6 +21,13 @@ class TransactionStore(private val database: ExpenseDatabase) {
     suspend fun save(messages: List<IncomingSms>) = database.withTransaction {
         messages.forEach { saveOne(it) }
     }
+
+    /** Corrects one payment's account. Null goes back to what the SMS says. */
+    suspend fun fixAccount(id: Long, account: Account?) =
+        dao.fixAccount(id, account?.let { it.bank.orEmpty() }, account?.let { it.digits.orEmpty() })
+
+    /** Corrects one payment's type. Null goes back to what the SMS says. */
+    suspend fun fixType(id: Long, type: PaymentType?) = dao.fixType(id, type)
 
     private suspend fun saveOne(incoming: IncomingSms) {
         val sms = incoming.toSmsMessage()

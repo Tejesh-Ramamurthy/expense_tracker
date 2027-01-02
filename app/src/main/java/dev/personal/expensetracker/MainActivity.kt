@@ -11,6 +11,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
@@ -24,6 +25,7 @@ import dev.personal.expensetracker.ui.AppTheme
 import dev.personal.expensetracker.ui.CategorySheet
 import dev.personal.expensetracker.ui.DashboardActions
 import dev.personal.expensetracker.ui.DashboardScreen
+import dev.personal.expensetracker.ui.ExportScreen
 import dev.personal.expensetracker.ui.PaymentsScreen
 import dev.personal.expensetracker.ui.PermissionScreen
 import dev.personal.expensetracker.ui.SkippedScreen
@@ -34,6 +36,8 @@ class MainActivity : ComponentActivity() {
         viewModelFactory { initializer { HomeViewModel(application as ExpenseApp) } }
     }
 
+    private val createCsv = registerForActivityResult(CreateDocument("text/csv")) { viewModel.finishExport(it) }
+
     private val dashboardActions by lazy {
         DashboardActions(
             onPreviousMonth = { viewModel.changeMonth(-1) },
@@ -41,6 +45,8 @@ class MainActivity : ComponentActivity() {
             onOpen = { viewModel.edit(it.transaction.id) },
             onShowAll = { viewModel.showList() },
             onShowCategory = { viewModel.showList(CategoryFilter(it)) },
+            onFilter = viewModel::setFilter,
+            onExport = { viewModel.showExport(true) },
             onMonthStart = viewModel::setMonthStart,
             onShowSkipped = viewModel::showSkipped,
         )
@@ -66,7 +72,17 @@ class MainActivity : ComponentActivity() {
                     SkippedScreen(openSkipped.messages, onBack = viewModel::hideSkipped)
                 } else if (state.smsAllowed) {
                     val listing = state.listing
-                    if (listing != null) {
+                    val exportable = state.exportable
+                    if (exportable != null) {
+                        BackHandler { viewModel.showExport(false) }
+                        ExportScreen(
+                            exportable,
+                            state.filter,
+                            state.summary.period,
+                            onBack = { viewModel.showExport(false) },
+                            onSave = { fileName, rows -> viewModel.prepareExport(rows); createCsv.launch(fileName) },
+                        )
+                    } else if (listing != null) {
                         BackHandler(onBack = viewModel::hideList)
                         PaymentsScreen(
                             state,
@@ -74,6 +90,7 @@ class MainActivity : ComponentActivity() {
                             onBack = viewModel::hideList,
                             onPreviousMonth = { viewModel.changeMonth(-1) },
                             onNextMonth = { viewModel.changeMonth(1) },
+                            onFilter = viewModel::setFilter,
                             onOpen = { viewModel.edit(it.transaction.id) },
                         )
                     } else {
@@ -83,8 +100,11 @@ class MainActivity : ComponentActivity() {
                         CategorySheet(
                             payment,
                             categories = state.categories,
+                            accounts = state.accounts,
                             onPick = { viewModel.choose(payment, it) },
                             onAdd = { name, icon -> viewModel.addAndChoose(payment, name, icon) },
+                            onFixAccount = { viewModel.fixAccount(payment, it) },
+                            onFixType = { viewModel.fixType(payment, it) },
                             onClose = { viewModel.edit(null) },
                         )
                     }
@@ -110,6 +130,7 @@ class MainActivity : ComponentActivity() {
     private fun openTappedPayment(intent: Intent) {
         if (!intent.hasExtra(EXTRA_PAYMENT_ID)) return
         viewModel.hideSkipped()
+        viewModel.showExport(false)
         viewModel.edit(intent.getLongExtra(EXTRA_PAYMENT_ID, 0))
     }
 

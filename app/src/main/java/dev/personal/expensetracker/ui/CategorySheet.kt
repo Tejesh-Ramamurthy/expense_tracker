@@ -23,6 +23,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.res.painterResource
+import dev.personal.expensetracker.Account
 import dev.personal.expensetracker.data.Category
 import dev.personal.expensetracker.data.CategoryIcon
 import androidx.compose.material3.ModalBottomSheet
@@ -49,6 +50,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import dev.personal.expensetracker.data.Payment
+import dev.personal.expensetracker.sms.PaymentType
 import kotlinx.coroutines.launch
 
 private const val LONGEST_NAME = 20
@@ -58,15 +60,33 @@ private const val LONGEST_NAME = 20
 fun CategorySheet(
     payment: Payment,
     categories: List<Category>,
+    accounts: List<Account>,
     onPick: (String) -> Unit,
     onAdd: (String, CategoryIcon?) -> Unit,
+    onFixAccount: (Account?) -> Unit,
+    onFixType: (PaymentType?) -> Unit,
     onClose: () -> Unit,
 ) {
+    BottomSheet(onClose) { finish ->
+        CategoryPicker(
+            payment,
+            categories,
+            accounts,
+            onPick = { onPick(it); finish() },
+            onAdd = { name, icon -> onAdd(name, icon); finish() },
+            onFixAccount,
+            onFixType,
+        )
+    }
+}
+
+/** [content] is given a way to slide the sheet closed. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun BottomSheet(onClose: () -> Unit, content: @Composable (finish: () -> Unit) -> Unit) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
-    fun finish() {
-        scope.launch { sheet.hide() }.invokeOnCompletion { onClose() }
-    }
+    val finish: () -> Unit = { scope.launch { sheet.hide() }.invokeOnCompletion { onClose() } }
     ModalBottomSheet(
         onDismissRequest = onClose,
         sheetState = sheet,
@@ -77,19 +97,20 @@ fun CategorySheet(
         dragHandle = {
             Box(Modifier.padding(vertical = 12.dp).size(width = 32.dp, height = 2.dp).background(AppColors.TextSecondary))
         },
-    ) {
-        CategoryPicker(
-            payment,
-            categories,
-            onPick = { onPick(it); finish() },
-            onAdd = { name, icon -> onAdd(name, icon); finish() },
-        )
-    }
+    ) { content(finish) }
 }
 
 /** What the sheet holds. */
 @Composable
-fun CategoryPicker(payment: Payment, categories: List<Category>, onPick: (String) -> Unit, onAdd: (String, CategoryIcon?) -> Unit) {
+fun CategoryPicker(
+    payment: Payment,
+    categories: List<Category>,
+    accounts: List<Account>,
+    onPick: (String) -> Unit,
+    onAdd: (String, CategoryIcon?) -> Unit,
+    onFixAccount: (Account?) -> Unit,
+    onFixType: (PaymentType?) -> Unit,
+) {
     val transaction = payment.transaction
     var adding by rememberSaveable(transaction.id) { mutableStateOf(false) }
     Column(
@@ -107,10 +128,7 @@ fun CategoryPicker(payment: Payment, categories: List<Category>, onPick: (String
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Detail("Account", formatAccount(transaction))
-            Detail("Paid by", formatPaymentType(transaction.paymentTypeFix ?: transaction.paymentType))
-        }
+        SourceEditor(transaction, accounts, onFixAccount, onFixType)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             categories.forEach { Chip(it.name, selected = it.name == payment.category, it.icon) { onPick(it.name) } }
             if (!adding) Chip("+ New category", selected = false) { adding = true }
@@ -118,20 +136,12 @@ fun CategoryPicker(payment: Payment, categories: List<Category>, onPick: (String
         if (adding) NewCategory(onAdd)
         Text(
             when {
-                transaction.merchant == null -> "The message didn't name anyone, so this changes only this payment."
-                else -> "Applies to every payment with ${transaction.merchant}, past and future."
+                transaction.merchant == null -> "The message didn't name anyone, so a category changes only this payment."
+                else -> "A category applies to every payment with ${transaction.merchant}, past and future. Account and type change only this one."
             } + " Transfers aren't counted in your totals.",
             color = AppColors.TextSecondary,
             style = MaterialTheme.typography.bodySmall,
         )
-    }
-}
-
-@Composable
-private fun Detail(name: String, value: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Box(Modifier.weight(1f)) { Label(name) }
-        Label(value, AppColors.Text)
     }
 }
 
@@ -143,27 +153,11 @@ private fun NewCategory(onAdd: (String, CategoryIcon?) -> Unit) {
     val submit = { if (name.isNotBlank()) onAdd(name, icon) }
     LaunchedEffect(Unit) { focus.requestFocus() }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        BasicTextField(
-            value = name,
-            onValueChange = { name = it.take(LONGEST_NAME) },
-            modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = "New category name" },
-            singleLine = true,
-            textStyle = MaterialTheme.typography.bodyMedium.copy(color = AppColors.Text),
-            cursorBrush = SolidColor(AppColors.Accent),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { submit() }),
-            decorationBox = { field ->
-                Box(
-                    Modifier
-                        .heightIn(min = 48.dp)
-                        .border(1.dp, AppColors.TextSecondary, MaterialTheme.shapes.small)
-                        .padding(horizontal = 16.dp),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    if (name.isEmpty()) Text("Name", color = AppColors.TextSecondary, style = MaterialTheme.typography.bodyMedium)
-                    field()
-                }
-            },
+        TextEntry(
+            name, "Category name", { name = it.take(LONGEST_NAME) },
+            Modifier.focusRequester(focus),
+            KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+            onDone = submit,
         )
         Label("Icon")
         FlowRow(
@@ -175,6 +169,39 @@ private fun NewCategory(onAdd: (String, CategoryIcon?) -> Unit) {
         }
         Chip("Add", selected = name.isNotBlank(), onClick = submit)
     }
+}
+
+@Composable
+internal fun TextEntry(
+    value: String,
+    hint: String,
+    onChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    keyboard: KeyboardOptions = KeyboardOptions.Default,
+    onDone: (() -> Unit)? = null,
+) {
+    BasicTextField(
+        value = value,
+        onValueChange = onChange,
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = hint }.then(modifier),
+        singleLine = true,
+        textStyle = MaterialTheme.typography.bodyMedium.copy(color = AppColors.Text),
+        cursorBrush = SolidColor(AppColors.Accent),
+        keyboardOptions = keyboard,
+        keyboardActions = KeyboardActions(onDone = onDone?.let { done -> { done() } }),
+        decorationBox = { field ->
+            Box(
+                Modifier
+                    .heightIn(min = 48.dp)
+                    .border(1.dp, AppColors.TextSecondary, MaterialTheme.shapes.small)
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (value.isEmpty()) Text(hint, color = AppColors.TextSecondary, style = MaterialTheme.typography.bodyMedium)
+                field()
+            }
+        },
+    )
 }
 
 @Composable

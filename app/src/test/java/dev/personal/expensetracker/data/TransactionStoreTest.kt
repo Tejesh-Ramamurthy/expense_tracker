@@ -1,5 +1,6 @@
 package dev.personal.expensetracker.data
 
+import dev.personal.expensetracker.Account
 import dev.personal.expensetracker.ExpenseApp
 import dev.personal.expensetracker.sms.Direction
 import dev.personal.expensetracker.sms.PaymentType
@@ -123,5 +124,19 @@ class TransactionStoreTest {
         val kept = saved(cafe).single().copy(fingerprint = otp.toSmsMessage().fingerprint())
         store.dao.update(kept)
         assertEquals(listOf(kept), saved(otp))
+    }
+
+    @Test
+    fun `an account and type can be corrected, and put back`() = runBlocking {
+        val id = saved(hdfcUpi).single().id
+        store.fixAccount(id, Account("SBI", null))
+        store.fixType(id, PaymentType.DEBIT_CARD)
+        val fixed = saved(hdfcUpi).single()
+        assertEquals(listOf("SBI", null, PaymentType.DEBIT_CARD), listOf(fixed.knownBank, fixed.knownDigits, fixed.knownType))
+
+        store.fixAccount(id, null)
+        store.fixType(id, null)
+        val back = saved(hdfcUpi).single()
+        assertEquals(listOf("HDFC Bank", "1234", PaymentType.UPI), listOf(back.knownBank, back.knownDigits, back.knownType))
     }
 }

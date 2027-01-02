@@ -3,12 +3,16 @@ package dev.personal.expensetracker
 import dev.personal.expensetracker.data.CategoryIcon
 import dev.personal.expensetracker.data.Payment
 import dev.personal.expensetracker.sms.Direction
+import dev.personal.expensetracker.sms.PaymentType
 import dev.personal.expensetracker.sms.merchantGroup
 import dev.personal.expensetracker.sms.merchantKey
 import java.time.LocalDate
 
 /** [name] is null for spending without a category. [share] is the part of all spending, from 0 to 1. */
 data class CategoryTotal(val name: String?, val icon: CategoryIcon, val paise: Long, val share: Float)
+
+/** [type] is null when the messages didn't say. */
+data class TypeTotal(val type: PaymentType?, val paise: Long, val share: Float)
 
 data class MerchantTotal(val name: String, val payments: Int, val paise: Long)
 
@@ -20,6 +24,7 @@ data class Dashboard(
     val comparison: Comparison? = null,
     /** Largest first. They add up to the month's spending. */
     val categories: List<CategoryTotal> = emptyList(),
+    val types: List<TypeTotal> = emptyList(),
     val merchants: List<MerchantTotal> = emptyList(),
     val biggest: List<Payment> = emptyList(),
     val recent: List<Payment> = emptyList(),
@@ -33,6 +38,7 @@ fun dashboard(all: List<Payment>, period: Period, today: LocalDate): Dashboard {
     return Dashboard(
         comparison = compare(all, period, today),
         categories = categoryTotals(spending),
+        types = typeTotals(spending),
         merchants = merchantTotals(spending).take(MOST_ROWS),
         biggest = spending.sortedByDescending { it.transaction.amountPaise }.take(MOST_ROWS),
         recent = inMonth.take(MOST_ROWS),
@@ -50,6 +56,13 @@ private fun categoryTotals(spending: List<Payment>): List<CategoryTotal> {
     val all = spending.total()
     return spending.groupBy { it.category }
         .map { (name, payments) -> CategoryTotal(name, payments.first().icon, payments.total(), payments.total().toFloat() / all) }
+        .sortedByDescending { it.paise }
+}
+
+private fun typeTotals(spending: List<Payment>): List<TypeTotal> {
+    val all = spending.total()
+    return spending.groupBy { it.transaction.knownType }
+        .map { (type, payments) -> TypeTotal(type, payments.total(), payments.total().toFloat() / all) }
         .sortedByDescending { it.paise }
 }
 

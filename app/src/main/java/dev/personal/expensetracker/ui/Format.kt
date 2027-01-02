@@ -1,5 +1,6 @@
 package dev.personal.expensetracker.ui
 
+import dev.personal.expensetracker.Account
 import dev.personal.expensetracker.Period
 import dev.personal.expensetracker.data.Payment
 import dev.personal.expensetracker.data.StoredTransaction
@@ -50,11 +51,10 @@ fun statusLabel(payment: Payment): String = when {
     else -> "${payment.category}, not counted"
 }
 
-/** The bank and last digits, with corrections made by hand first. */
-fun formatAccount(transaction: StoredTransaction): String =
-    listOfNotNull(transaction.bankFix ?: transaction.bank, transaction.accountDigitsFix ?: transaction.accountDigits)
-        .joinToString(" ")
-        .ifEmpty { "Unknown" }
+fun formatDate(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).format(shortDayAndYear)
+
+fun formatAccount(account: Account): String =
+    listOfNotNull(account.bank, account.digits).joinToString(" ").ifEmpty { "Unknown" }
 
 fun formatPaymentType(type: PaymentType?): String = when (type) {
     PaymentType.UPI -> "UPI"
