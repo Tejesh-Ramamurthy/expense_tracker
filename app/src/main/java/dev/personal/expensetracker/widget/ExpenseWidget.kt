@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
@@ -35,6 +36,7 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
+import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.text.FontFamily
 import androidx.glance.text.Text
@@ -139,6 +141,13 @@ private fun PaymentRow(payment: Payment) {
     ) {
         Divider()
         Row(GlanceModifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Image(
+                ImageProvider(payment.icon.drawable),
+                contentDescription = null,
+                modifier = GlanceModifier.size(20.dp),
+                colorFilter = ColorFilter.tint(ColorProvider(AppColors.TextSecondary)),
+            )
+            Spacer(GlanceModifier.width(12.dp))
             Column(GlanceModifier.defaultWeight()) {
                 WidgetText(transaction.merchant ?: "Unknown", color)
                 WidgetText(
@@ -159,6 +168,6 @@ private fun Divider() = Box(GlanceModifier.fillMaxWidth().height(1.dp).backgroun
 @Composable
 private fun WidgetText(text: String, color: Color, small: Boolean = false) = Text(
     text,
-    style = TextStyle(ColorProvider(color), fontSize = if (small) 11.sp else 14.sp, fontFamily = FontFamily.Monospace),
+    style = TextStyle(ColorProvider(color), fontSize = if (small) 13.sp else 16.sp, fontFamily = FontFamily.Monospace),
     maxLines = 1,
 )

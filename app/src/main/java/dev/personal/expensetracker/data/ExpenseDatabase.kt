@@ -53,7 +53,7 @@ data class MerchantChoice(@PrimaryKey val merchantKey: String, val category: Str
 
 /** A category the user added. */
 @Entity(tableName = "custom_categories", indices = [Index("name", unique = true)])
-data class CustomCategory(@PrimaryKey(autoGenerate = true) val id: Long = 0, val name: String)
+data class CustomCategory(@PrimaryKey(autoGenerate = true) val id: Long = 0, val name: String, val icon: CategoryIcon? = null)
 
 @Dao
 interface TransactionDao {
@@ -87,8 +87,11 @@ interface CategoryDao {
     @Upsert
     suspend fun choose(choice: MerchantChoice)
 
-    @Query("SELECT name FROM custom_categories ORDER BY id")
-    fun customNames(): Flow<List<String>>
+    @Query("SELECT * FROM custom_categories ORDER BY id")
+    fun custom(): Flow<List<CustomCategory>>
+
+    @Query("UPDATE custom_categories SET icon = :icon WHERE name = :name")
+    suspend fun setIcon(name: String, icon: CategoryIcon)
 
     @Insert
     suspend fun add(category: CustomCategory)
@@ -96,8 +99,13 @@ interface CategoryDao {
 
 @Database(
     entities = [StoredTransaction::class, MerchantChoice::class, CustomCategory::class],
-    version = 4,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
+    version = 5,
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2),
+        AutoMigration(from = 2, to = 3),
+        AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 4, to = 5),
+    ],
 )
 abstract class ExpenseDatabase : RoomDatabase() {
     abstract fun transactions(): TransactionDao

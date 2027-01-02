@@ -23,7 +23,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.res.painterResource
+import dev.personal.expensetracker.data.CategoryIcon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
@@ -103,7 +106,7 @@ private fun Header(state: HomeState, onPreviousMonth: () -> Unit, onNextMonth: (
                 style = total.copy(color = AppColors.Text),
                 maxLines = 1,
                 // Large totals shrink to stay on one line.
-                autoSize = TextAutoSize.StepBased(minFontSize = 24.sp, maxFontSize = total.fontSize),
+                autoSize = TextAutoSize.StepBased(minFontSize = 25.sp, maxFontSize = total.fontSize),
             )
         }
         Spacer(Modifier.height(8.dp))
@@ -142,11 +145,12 @@ private fun PaymentRow(payment: Payment, onClick: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            CategoryImage(payment.icon)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     transaction.merchant ?: "Unknown",
                     color = if (quiet || transaction.merchant == null) AppColors.TextSecondary else AppColors.Text,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -159,6 +163,11 @@ private fun PaymentRow(payment: Payment, onClick: () -> Unit) {
             )
         }
     }
+}
+
+@Composable
+internal fun CategoryImage(icon: CategoryIcon) {
+    Icon(painterResource(icon.drawable), contentDescription = null, Modifier.size(24.dp), tint = AppColors.TextSecondary)
 }
 
 @Composable

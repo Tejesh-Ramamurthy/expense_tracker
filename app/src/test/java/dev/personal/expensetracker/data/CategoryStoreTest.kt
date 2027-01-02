@@ -93,6 +93,32 @@ class CategoryStoreTest {
     }
 
     @Test
+    fun `payments and the picker show the icon picked for a category`() = runBlocking {
+        categories.add("Pets", CategoryIcon.PETS)
+        pay("at CORNER STALL")
+        categories.choose(payments().single().transaction.id, "Pets")
+        assertEquals(CategoryIcon.PETS, payments().single().icon)
+        assertEquals(Category("Pets", CategoryIcon.PETS), categories.all.first().last())
+    }
+
+    @Test
+    fun `a category without an icon gets a plain tag, and adding it again can set one`() = runBlocking {
+        categories.add("Gym")
+        assertEquals(CategoryIcon.LABEL, categories.all.first().last().icon)
+        categories.add("gym", CategoryIcon.FITNESS)
+        assertEquals(Category("Gym", CategoryIcon.FITNESS), categories.all.first().last())
+        categories.add("gym")
+        assertEquals("leaves the icon alone when none is picked", CategoryIcon.FITNESS, categories.all.first().last().icon)
+    }
+
+    @Test
+    fun `every built-in category has its own icon`() {
+        val icons = Categories.BUILT_IN.map(CategoryIcon::of) + CategoryIcon.of(null)
+        assertEquals(icons.size, icons.toSet().size)
+        assertFalse(CategoryIcon.LABEL in icons)
+    }
+
+    @Test
     fun `a name that exists is reused, and a blank one is refused`() = runBlocking {
         categories.add("Pets")
         assertEquals("Pets", categories.add("pets"))

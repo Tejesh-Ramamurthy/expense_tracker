@@ -28,6 +28,7 @@ class UpgradeTest {
     @Test fun `from version 1`() = upgradeKeepsEverything(1)
     @Test fun `from version 2`() = upgradeKeepsEverything(2)
     @Test fun `from version 3`() = upgradeKeepsEverything(3)
+    @Test fun `from version 4`() = upgradeKeepsEverything(4)
 
     private fun upgradeKeepsEverything(version: Int) {
         file.parentFile!!.mkdirs()
@@ -41,7 +42,7 @@ class UpgradeTest {
             summarize(app.categories.payments.first(), YearMonth.of(2026, 12)).let { it.spentPaise to it.receivedPaise }
         }
         val after = SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
-            assertEquals(4, db.version)
+            assertEquals(5, db.version)
             contents(db)
         }
 
@@ -78,9 +79,10 @@ class UpgradeTest {
             val reference = if (i % 3 == 0) "NULL" else "'${600000000000 + i}'"
             val sinceVersion2 = if (version >= 2) ", ${if (i % 25 == 0) 1 else 0}" else ""
             val sinceVersion3 = if (version >= 3) ", ${if (i % 7 == 0) "'Travel'" else "NULL"}" else ""
+            val sinceVersion4 = if (version >= 4) ", 'HDFC Bank', '1234', 'UPI', NULL, '9999', 'OTHER'" else ""
             db.execSQL(
                 "INSERT INTO transactions VALUES ($i, ${i * 101}, '$direction', $merchant, ${december + i % 31}, ${i * 1000}, " +
-                    "$reference, 'VM-MYBANK-S', 'print$i'$sinceVersion2$sinceVersion3)",
+                    "$reference, 'VM-MYBANK-S', 'print$i'$sinceVersion2$sinceVersion3$sinceVersion4)",
             )
         }
         if (version >= 3) {

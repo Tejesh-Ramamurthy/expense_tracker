@@ -6,6 +6,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -13,6 +17,8 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.personal.expensetracker.MainActivity
+import dev.personal.expensetracker.data.Category
+import dev.personal.expensetracker.data.CategoryIcon
 import dev.personal.expensetracker.data.Payment
 import dev.personal.expensetracker.data.StoredTransaction
 import dev.personal.expensetracker.payment
@@ -32,13 +38,13 @@ import org.robolectric.annotation.GraphicsMode
 class CategorySheetTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
-    private val added = mutableListOf<String>()
+    private val added = mutableListOf<Pair<String, CategoryIcon?>>()
 
     private fun show(payment: Payment) = compose.activity.runOnUiThread {
         compose.activity.setContent {
             AppTheme {
                 Box(Modifier.background(AppColors.Surface)) {
-                    CategoryPicker(payment, Categories.BUILT_IN + "Pets", onPick = {}, onAdd = { added += it })
+                    CategoryPicker(payment, Categories.BUILT_IN.map { Category(it) } + Category("Pets", CategoryIcon.PETS), onPick = {}, onAdd = { name, icon -> added += name to icon })
                 }
             }
         }
@@ -77,12 +83,22 @@ class CategorySheetTest {
     }
 
     @Test
+    fun `a new category is added with the icon picked for it`() {
+        show(payment(120_50, "2026-12-05", merchant = "chaipoint"))
+        compose.onNodeWithText("+ NEW CATEGORY").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("Gym")
+        compose.onNodeWithContentDescription("Dumbbell").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithText("ADD").performScrollTo().performClick()
+        assertEquals(listOf("Gym" to CategoryIcon.FITNESS), added)
+    }
+
+    @Test
     fun `a blank new category is not added`() {
         show(payment(120_50, "2026-12-05", merchant = null))
         compose.onNodeWithText("only this payment", substring = true).assertExists()
         compose.onNodeWithText("+ NEW CATEGORY").performClick()
         compose.onNodeWithText("ADD").performClick()
-        assertEquals(emptyList<String>(), added)
+        assertEquals(emptyList<Any>(), added)
         compose.onRoot().captureRoboImage("build/screenshots/sheet-new.png")
     }
 }

@@ -5,6 +5,8 @@ import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.personal.expensetracker.data.Category
+import dev.personal.expensetracker.data.CategoryIcon
 import dev.personal.expensetracker.data.Payment
 import dev.personal.expensetracker.data.SkippedMessage
 import dev.personal.expensetracker.widget.updateWidget
@@ -28,7 +30,7 @@ data class HomeState(
     val anyFound: Boolean = false,
     /** The payment whose category sheet is open. */
     val editing: Payment? = null,
-    val categories: List<String> = emptyList(),
+    val categories: List<Category> = emptyList(),
 )
 
 /** [messages] is null while they are being read. */
@@ -49,7 +51,7 @@ class HomeViewModel(private val app: ExpenseApp) : ViewModel() {
     private val view = MutableStateFlow(View(hasSmsAccess()))
 
     val state: StateFlow<HomeState> =
-        combine(view, app.categories.payments, app.categories.names, ::homeState).stateIn(
+        combine(view, app.categories.payments, app.categories.all, ::homeState).stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5_000),
             HomeState(view.value.smsAllowed, importing = true, MonthSummary(view.value.currentMonth)),
@@ -70,7 +72,7 @@ class HomeViewModel(private val app: ExpenseApp) : ViewModel() {
         openSkipped.value = null
     }
 
-    private fun homeState(view: View, payments: List<Payment>, categories: List<String>): HomeState {
+    private fun homeState(view: View, payments: List<Payment>, categories: List<Category>): HomeState {
         val month = view.currentMonth.minusMonths(view.monthsBack)
         val oldest = payments.lastOrNull()?.let { YearMonth.from(LocalDate.ofEpochDay(it.transaction.epochDay)) }
         return HomeState(
@@ -100,9 +102,9 @@ class HomeViewModel(private val app: ExpenseApp) : ViewModel() {
         }
     }
 
-    fun addAndChoose(payment: Payment, name: String) {
+    fun addAndChoose(payment: Payment, name: String, icon: CategoryIcon?) {
         viewModelScope.launch {
-            val category = app.categories.add(name) ?: return@launch
+            val category = app.categories.add(name, icon) ?: return@launch
             app.categories.choose(payment.transaction.id, category)
             updateWidget(app)
         }

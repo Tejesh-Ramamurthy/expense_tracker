@@ -64,7 +64,7 @@ class MainActivity : ComponentActivity() {
                             payment,
                             categories = state.categories,
                             onPick = { viewModel.choose(payment, it) },
-                            onAdd = { viewModel.addAndChoose(payment, it) },
+                            onAdd = { name, icon -> viewModel.addAndChoose(payment, name, icon) },
                             onClose = { viewModel.edit(null) },
                         )
                     }

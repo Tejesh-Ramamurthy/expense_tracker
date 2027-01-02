@@ -9,7 +9,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /** A transaction together with its category. */
-data class Payment(val transaction: StoredTransaction, val category: String?) {
+data class Payment(
+    val transaction: StoredTransaction,
+    val category: String?,
+    val icon: CategoryIcon = CategoryIcon.of(category),
+) {
     /** Transfers, card bills included, are neither spending nor income. */
     val isCounted get() = category != Categories.TRANSFERS
 }
@@ -17,12 +21,19 @@ data class Payment(val transaction: StoredTransaction, val category: String?) {
 class CategoryStore(private val database: ExpenseDatabase) {
     private val dao = database.categories()
 
-    val names: Flow<List<String>> = dao.customNames().map { Categories.BUILT_IN + it }
+    private val custom: Flow<List<Category>> = dao.custom().map { rows -> rows.map { Category(it.name, it.icon ?: CategoryIcon.LABEL) } }
+
+    val all: Flow<List<Category>> = custom.map { added -> Categories.BUILT_IN.map { Category(it) } + added }
+    val names: Flow<List<String>> = all.map { categories -> categories.map { it.name } }
 
     /** Newest first. Categories are worked out here, so one choice reaches every payment to that merchant. */
-    val payments: Flow<List<Payment>> = combine(database.transactions().all(), dao.choices()) { all, choices ->
+    val payments: Flow<List<Payment>> = combine(database.transactions().all(), dao.choices(), custom) { all, choices, custom ->
         val chosen = choices.associate { it.merchantKey to it.category }
-        all.map { Payment(it, categoryOf(it, chosen)) }
+        val icons = custom.associate { it.name to it.icon }
+        all.map {
+            val category = categoryOf(it, chosen)
+            Payment(it, category, icons[category] ?: CategoryIcon.of(category))
+        }
     }
 
     private fun categoryOf(transaction: StoredTransaction, chosen: Map<String, String>): String? {
@@ -39,11 +50,14 @@ class CategoryStore(private val database: ExpenseDatabase) {
         database.transactions().update(transaction.copy(category = if (merchant == null) category else null))
     }
 
-    /** Returns the name to use: an existing category if it matches, or null if [name] is blank. */
-    suspend fun add(name: String): String? = database.withTransaction {
+    /**
+     * Returns the name to use: an existing category if it matches, or null if [name] is blank.
+     * Picking an [icon] for a category of the user's that exists changes its icon.
+     */
+    suspend fun add(name: String, icon: CategoryIcon? = null): String? = database.withTransaction {
         val wanted = name.trim().replace(Regex("\\s+"), " ")
         if (wanted.isEmpty()) return@withTransaction null
-        names.first().firstOrNull { it.equals(wanted, ignoreCase = true) }
-            ?: wanted.also { dao.add(CustomCategory(name = it)) }
+        names.first().firstOrNull { it.equals(wanted, ignoreCase = true) }?.also { if (icon != null) dao.setIcon(it, icon) }
+            ?: wanted.also { dao.add(CustomCategory(name = it, icon = icon)) }
     }
 }

@@ -19,7 +19,12 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.res.painterResource
+import dev.personal.expensetracker.data.Category
+import dev.personal.expensetracker.data.CategoryIcon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -52,9 +57,9 @@ private const val LONGEST_NAME = 20
 @Composable
 fun CategorySheet(
     payment: Payment,
-    categories: List<String>,
+    categories: List<Category>,
     onPick: (String) -> Unit,
-    onAdd: (String) -> Unit,
+    onAdd: (String, CategoryIcon?) -> Unit,
     onClose: () -> Unit,
 ) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -77,14 +82,14 @@ fun CategorySheet(
             payment,
             categories,
             onPick = { onPick(it); finish() },
-            onAdd = { onAdd(it); finish() },
+            onAdd = { name, icon -> onAdd(name, icon); finish() },
         )
     }
 }
 
 /** What the sheet holds. */
 @Composable
-fun CategoryPicker(payment: Payment, categories: List<String>, onPick: (String) -> Unit, onAdd: (String) -> Unit) {
+fun CategoryPicker(payment: Payment, categories: List<Category>, onPick: (String) -> Unit, onAdd: (String, CategoryIcon?) -> Unit) {
     val transaction = payment.transaction
     var adding by rememberSaveable(transaction.id) { mutableStateOf(false) }
     Column(
@@ -93,7 +98,7 @@ fun CategoryPicker(payment: Payment, categories: List<String>, onPick: (String) 
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(transaction.merchant ?: "Unknown", color = AppColors.Text, style = MaterialTheme.typography.bodyMedium)
+                Text(transaction.merchant ?: "Unknown", color = AppColors.Text, style = MaterialTheme.typography.titleLarge)
                 Label(formatDay(transaction.epochDay))
             }
             Text(
@@ -107,7 +112,7 @@ fun CategoryPicker(payment: Payment, categories: List<String>, onPick: (String) 
             Detail("Paid by", formatPaymentType(transaction.paymentTypeFix ?: transaction.paymentType))
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            categories.forEach { name -> Chip(name, selected = name == payment.category) { onPick(name) } }
+            categories.forEach { Chip(it.name, selected = it.name == payment.category, it.icon) { onPick(it.name) } }
             if (!adding) Chip("+ New category", selected = false) { adding = true }
         }
         if (adding) NewCategory(onAdd)
@@ -131,16 +136,17 @@ private fun Detail(name: String, value: String) {
 }
 
 @Composable
-private fun NewCategory(onAdd: (String) -> Unit) {
+private fun NewCategory(onAdd: (String, CategoryIcon?) -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
-    val submit = { if (name.isNotBlank()) onAdd(name) }
+    var icon by rememberSaveable { mutableStateOf<CategoryIcon?>(null) }
+    val submit = { if (name.isNotBlank()) onAdd(name, icon) }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         BasicTextField(
             value = name,
             onValueChange = { name = it.take(LONGEST_NAME) },
-            modifier = Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = "New category name" },
+            modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = "New category name" },
             singleLine = true,
             textStyle = MaterialTheme.typography.bodyMedium.copy(color = AppColors.Text),
             cursorBrush = SolidColor(AppColors.Accent),
@@ -159,12 +165,36 @@ private fun NewCategory(onAdd: (String) -> Unit) {
                 }
             },
         )
+        Label("Icon")
+        FlowRow(
+            Modifier.selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            CategoryIcon.CHOICES.forEach { IconChoice(it, selected = it == (icon ?: CategoryIcon.LABEL)) { icon = it } }
+        }
         Chip("Add", selected = name.isNotBlank(), onClick = submit)
     }
 }
 
 @Composable
-private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
+private fun IconChoice(icon: CategoryIcon, selected: Boolean, onClick: () -> Unit) {
+    val shape = MaterialTheme.shapes.small
+    Box(
+        Modifier
+            .size(48.dp)
+            .clip(shape)
+            .background(if (selected) AppColors.Text else AppColors.Background)
+            .border(1.dp, if (selected) AppColors.Text else AppColors.Border, shape)
+            .selectable(selected, role = Role.RadioButton, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(icon.drawable), icon.label, Modifier.size(20.dp), tint = if (selected) AppColors.Background else AppColors.Text)
+    }
+}
+
+@Composable
+internal fun Chip(text: String, selected: Boolean, icon: CategoryIcon? = null, onClick: () -> Unit) {
     val shape = MaterialTheme.shapes.small
     Box(
         Modifier
@@ -176,10 +206,10 @@ private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text.uppercase(),
-            color = if (selected) AppColors.Background else AppColors.Text,
-            style = MaterialTheme.typography.labelMedium,
-        )
+        val color = if (selected) AppColors.Background else AppColors.Text
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) Icon(painterResource(icon.drawable), contentDescription = null, Modifier.size(18.dp), tint = color)
+            Text(text.uppercase(), color = color, style = MaterialTheme.typography.labelMedium)
+        }
     }
 }
