@@ -47,12 +47,9 @@ import dev.personal.expensetracker.MainActivity
 import dev.personal.expensetracker.Period
 import dev.personal.expensetracker.R
 import dev.personal.expensetracker.data.Payment
-import dev.personal.expensetracker.summarize
 import dev.personal.expensetracker.ui.AppColors
 import dev.personal.expensetracker.ui.formatDay
 import dev.personal.expensetracker.ui.formatPeriod
-import dev.personal.expensetracker.ui.formatRupees
-import dev.personal.expensetracker.ui.signedAmount
 import dev.personal.expensetracker.ui.statusLabel
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -62,14 +59,16 @@ import java.time.LocalDate
 const val EXTRA_PAYMENT_ID = "paymentId"
 val PAYMENT_ID = ActionParameters.Key<Long>(EXTRA_PAYMENT_ID)
 
+private const val HIDDEN_DIGITS = "••••"
 private const val MOST_ROWS = 30
 private val PADDING = 16.dp
 
-data class WidgetData(val period: Period, val spentPaise: Long, val recent: List<Payment>)
+/** The widget is on show to anyone, so it is never given the total. */
+data class WidgetData(val period: Period, val recent: List<Payment>)
 
 /** [payments] must be sorted newest first. */
 fun widgetData(payments: List<Payment>, period: Period) =
-    WidgetData(period, summarize(payments, period).spentPaise, payments.take(MOST_ROWS))
+    WidgetData(period, payments.take(MOST_ROWS))
 
 class ExpenseWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
@@ -107,7 +106,7 @@ fun WidgetContent(data: WidgetData) {
         Column(GlanceModifier.fillMaxWidth().padding(top = 14.dp, bottom = 10.dp).clickable(actionStartActivity<MainActivity>())) {
             WidgetText(formatPeriod(data.period).uppercase(), AppColors.TextSecondary, small = true)
             Spacer(GlanceModifier.height(6.dp))
-            Total(data.spentPaise)
+            HiddenTotal()
         }
         if (data.recent.isEmpty()) {
             Divider()
@@ -124,12 +123,12 @@ fun WidgetContent(data: WidgetData) {
 
 /** Widgets can't use the app's own fonts for text, so the total is drawn as a picture. */
 @Composable
-private fun Total(paise: Long) {
+private fun HiddenTotal() {
     val context = LocalContext.current
     val width = LocalSize.current.width - PADDING * 2
     Image(
-        ImageProvider(drawTotal(context, paise, maxWidthDp = width.value)),
-        contentDescription = "Spent ${formatRupees(paise)}",
+        ImageProvider(drawTotal(context, HIDDEN_DIGITS, maxWidthDp = width.value)),
+        contentDescription = "Spent, hidden",
     )
 }
 
@@ -160,7 +159,7 @@ private fun PaymentRow(payment: Payment) {
                 )
             }
             Spacer(GlanceModifier.width(12.dp))
-            WidgetText(signedAmount(transaction), color)
+            WidgetText("₹$HIDDEN_DIGITS", color)
         }
     }
 }

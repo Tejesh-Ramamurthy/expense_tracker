@@ -1,13 +1,21 @@
-# Expense tracker: build plan
+# Expense tracker: plan
+
+Version 2. This describes the app as it is built.
 
 A personal Android app that reads bank SMS, logs each transaction and shows recent ones in a home-screen widget. Not for the Play Store.
 
 ## What it does
-- Reads past and new bank SMS and saves amount, date, merchant and money in or out.
+- Reads past and new bank SMS and saves amount, date, merchant, money in or out, bank, last digits and payment type (UPI, debit card, credit card, other, or unknown).
+- Opens on a dashboard: month total against last month, category and payment type bars, top merchants, biggest expenses, uncategorized count, recent payments and a link to the full list.
+- Months start on the 1st or the 8th. Arrows go to earlier months.
+- Filters by account and payment type. Either can be corrected by hand for one payment.
+- Exports to CSV for a month, all time or custom dates, following the filters.
+- Lists the bank messages it skipped, and why. Nothing from that list is saved.
 - Auto-categorizes by merchant. Unknown ones are marked Uncategorized.
-- Tap any transaction (app or widget) to open a bottom sheet and pick or change its category. You can add new categories.
-- Remembers your choice for that merchant, past and future.
-- Scrollable home-screen widget with the month's spend and recent transactions.
+- Tap any transaction (app or widget) to open a bottom sheet and pick or change its category. You can add new categories and pick their icon.
+- Remembers your choice for that merchant, past and future, including spellings that only add Ltd, Pvt, Limited, Private, LLP or India. If the SMS names nobody, a choice covers that one payment.
+- Scrollable home-screen widget with recent transactions. The total and every amount show as ₹••••.
+- Opens with fingerprint, PIN or pattern, locks on leaving, and is hidden in recent apps.
 - Dark mode only, in the Nothing style.
 
 ## Choices
@@ -18,13 +26,15 @@ A personal Android app that reads bank SMS, logs each transaction and shows rece
 | Widget | Jetpack Glance |
 | Storage | Room, on the phone only |
 | Privacy | No internet permission, cloud backup off |
-| Permissions | READ_SMS, RECEIVE_SMS |
+| Permissions | READ_SMS, RECEIVE_SMS, and fingerprint use for the lock |
 
 ## Look
 Nothing-inspired. Nothing's own fonts are proprietary, so use free substitutes.
 - Background #000000, surfaces #111111, borders #222222
 - Text #FFFFFF, secondary #999999, accent red #D71921 (used sparingly)
-- Doto for the big total, Space Mono for labels and amounts
+- Instrument Serif for totals, titles and merchant names, Space Mono for labels, amounts and the ₹ sign
+- Major third type scale: 13, 16, 20, 25, 31, 39, 49 sp
+- Material Symbols for category icons
 - Uppercase labels, 6-8 dp corners, thin borders, no shadows
 
 ## Rules for reading SMS
@@ -37,19 +47,15 @@ Nothing-inspired. Nothing's own fonts are proprietary, so use free substitutes.
 ## Categories
 Food, Groceries, Transport, Shopping, Bills, Entertainment, Health, Travel, Transfers, Other, plus your own.
 
-## Steps
-Each step ends with a commit and something you can check.
+## Keeping data safe
+- Change the database only with a migration that keeps every row, and test it from every earlier version.
+- Reading the inbox again never deletes a payment or changes a correction made by hand.
 
-| Step | Build | Done when |
-|---|---|---|
-| 1 | Project setup, dark theme, GitHub Actions that builds the APK | The APK installs and opens |
-| 2 | SMS reader logic with unit tests | Tests pass on sample messages |
-| 3 | Database, permissions, inbox import, new-SMS listener | Your real transactions appear |
-| 4 | Transaction list and month total | Totals match your bank |
-| 5 | Categories, picker sheet, merchant memory | A change sticks for the next payment |
-| 6 | Widget | It scrolls, updates and opens the picker |
-| 7 | Fix messages that were read wrongly | A week of use with no misses |
+## Steps
+Version 1 (setup, SMS reader, storage, list, categories, widget) and version 2 (payment details, look, dashboard, filters and export, lock) are built. Still to do: fix messages that were read wrongly, until a week of use has no misses.
 
 ## Watch out for
 - On Android 13 and later, a sideloaded app may be blocked from SMS access. Open App info, tap the three-dot menu, choose "Allow restricted settings", then grant the permission.
 - Use the same signing key for every build, or updates won't install over the old app. Keep the repo private and never commit real SMS.
+- On Android 12 and earlier, hiding the app in recent apps also blocks screenshots of it.
+- Exported CSV files are not protected by the app lock.

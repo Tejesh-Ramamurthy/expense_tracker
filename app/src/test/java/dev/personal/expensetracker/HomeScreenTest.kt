@@ -64,7 +64,10 @@ class HomeScreenTest {
     private val inbox = FakeInbox()
 
     @Before
-    fun setUp() = ShadowContentResolver.registerProviderInternal("sms", inbox)
+    fun setUp() {
+        ShadowContentResolver.registerProviderInternal("sms", inbox)
+        (RuntimeEnvironment.getApplication() as ExpenseApp).authenticator = FakeAuthenticator(always = true)
+    }
 
     private fun allowSms() =
         shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS)

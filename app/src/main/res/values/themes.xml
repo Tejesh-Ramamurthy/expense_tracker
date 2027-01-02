@@ -3,7 +3,7 @@
     <color name="black">#000000</color>
 
     <!-- Only covers the moment before Compose draws; the real theme is in ui/Theme.kt -->
-    <style name="Theme.ExpenseTracker" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.ExpenseTracker" parent="Theme.AppCompat.NoActionBar">
         <item name="android:windowBackground">@color/black</item>
     </style>
 </resources>

@@ -42,16 +42,11 @@ class ExpenseWidgetTest {
     }
 
     @Test
-    fun `counts only this month but lists the latest payments from any month`() {
-        val data = widgetData(payments, december)
-        assertEquals(120_50L, data.spentPaise)
-        assertEquals(payments, data.recent)
-    }
+    fun `lists the latest payments from any month`() = assertEquals(payments, widgetData(payments, december).recent)
 
     @Test
     fun `follows a month that starts on the 8th`() {
         val late = Period(YearMonth.of(2026, 11), 8)
-        assertEquals(420_50L, widgetData(payments, late).spentPaise)
         runGlanceAppWidgetUnitTest {
             setContext(RuntimeEnvironment.getApplication())
             provideComposable { WidgetContent(widgetData(payments, late)) }
@@ -64,12 +59,16 @@ class ExpenseWidgetTest {
         assertEquals(30, widgetData(List(200) { payment(1, "2026-12-01") }, december).recent.size)
 
     @Test
-    fun `shows the month, its total and each payment`() = widget(payments) {
+    fun `shows each payment but hides the total and every amount`() = widget(payments) {
         onNode(hasText("DECEMBER 2026")).assertExists()
-        onNode(hasContentDescription("Spent ₹120.50")).assertExists()
+        onNode(hasContentDescription("Spent, hidden")).assertExists()
         onNode(hasText("chaipoint")).assertExists()
         onNode(hasText("FOOD")).assertExists()
-        onNode(hasText("+₹85,000")).assertExists()
+        onAllNodes(hasText("₹••••")).assertCountEquals(payments.size)
+        for (amount in listOf("120", "12,450", "85,000", "300")) {
+            onAllNodes(hasText(amount)).assertCountEquals(0)
+            onAllNodes(hasContentDescription(amount)).assertCountEquals(0)
+        }
     }
 
     @Test

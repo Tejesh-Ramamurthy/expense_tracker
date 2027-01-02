@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.personal.expensetracker.data.Category
@@ -77,6 +78,32 @@ class HomeViewModel(private val app: ExpenseApp) : ViewModel() {
             SharingStarted.WhileSubscribed(5_000),
             HomeState(view.value.smsAllowed, importing = true, MonthSummary(Period.containing(view.value.today, app.settings.monthStart.value))),
         )
+
+    /** Every start begins locked. Turning the phone keeps this view model, so it doesn't lock. */
+    val locked: StateFlow<Boolean> get() = appLocked
+    private val appLocked = MutableStateFlow(true)
+    private var asking = false
+    private var askOnReturn = true
+
+    /** Asks without a tap, once each time the app is opened. Cancelling leaves it to the button. */
+    fun askOnOpening(activity: FragmentActivity) {
+        if (appLocked.value && askOnReturn && app.authenticator.isSetUp(activity)) unlock(activity)
+    }
+
+    fun unlock(activity: FragmentActivity) {
+        asking = true
+        askOnReturn = false
+        app.authenticator.authenticate(activity) { ok ->
+            asking = false
+            if (ok) appLocked.value = false
+        }
+    }
+
+    fun lock() {
+        // On older phones the PIN screen covers the app, which must not count as leaving.
+        if (!asking) askOnReturn = true
+        appLocked.value = true
+    }
 
     /** Null while the skipped messages screen is closed. */
     val skipped: StateFlow<Skipped?> get() = openSkipped

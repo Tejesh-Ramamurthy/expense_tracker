@@ -8,17 +8,15 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.res.ResourcesCompat
 import dev.personal.expensetracker.R
 import dev.personal.expensetracker.ui.AppColors
-import dev.personal.expensetracker.ui.formatRupees
 import kotlin.math.ceil
 
 private const val DIGITS_DP = 49f
 private const val SIGN_DP = 20f
 private const val GAP_DP = 6f
 
-/** The total in Instrument Serif with a small rupee sign, shrunk if it would be wider than [maxWidthDp]. */
-internal fun drawTotal(context: Context, paise: Long, maxWidthDp: Float): Bitmap {
+/** [digits] in Instrument Serif with a small rupee sign, shrunk if it would be wider than [maxWidthDp]. */
+internal fun drawTotal(context: Context, digits: String, maxWidthDp: Float): Bitmap {
     val density = context.resources.displayMetrics.density
-    val digits = formatRupees(paise).drop(1)
     val serif = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = ResourcesCompat.getFont(context, R.font.instrument_serif)
         color = AppColors.Text.toArgb()
