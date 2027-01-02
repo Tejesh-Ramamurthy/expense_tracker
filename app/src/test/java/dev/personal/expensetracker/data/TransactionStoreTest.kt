@@ -2,6 +2,8 @@ package dev.personal.expensetracker.data
 
 import dev.personal.expensetracker.ExpenseApp
 import dev.personal.expensetracker.sms.Direction
+import dev.personal.expensetracker.sms.PaymentType
+import dev.personal.expensetracker.sms.fingerprint
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -84,5 +86,42 @@ class TransactionStoreTest {
         assertEquals(listOf(true), saved(bill).map { it.isCardBill })
         runBlocking { store.dao.update(saved(bill).single().copy(isCardBill = false)) }
         assertEquals("corrected when read again", listOf(true), saved(bill).map { it.isCardBill })
+    }
+
+    private val hdfcUpi = IncomingSms("VM-HDFCBK-S", "Rs.80.00 debited from a/c **1234 on 04-12-26 to VPA cafe@ybl (UPI Ref No 600000000005)", noon)
+
+    private fun StoredTransaction.source() = listOf(bank, accountDigits, paymentType)
+
+    @Test
+    fun `saves the bank, account and payment type`() =
+        assertEquals(listOf("HDFC Bank", "1234", PaymentType.UPI), saved(hdfcUpi).single().source())
+
+    @Test
+    fun `reading an old message again fills in its bank, account and type, and nothing else`() = runBlocking {
+        val complete = saved(hdfcUpi).single()
+        store.dao.update(complete.copy(bank = null, accountDigits = null, paymentType = null, category = "Food"))
+        assertEquals(listOf(complete.copy(category = "Food")), saved(hdfcUpi))
+    }
+
+    @Test
+    fun `corrections made by hand survive reading the message again`() = runBlocking {
+        val fixed = saved(hdfcUpi).single().copy(bankFix = "My Bank", accountDigitsFix = "9999", paymentTypeFix = PaymentType.OTHER)
+        store.dao.update(fixed)
+        assertEquals(listOf(fixed), saved(hdfcUpi))
+    }
+
+    @Test
+    fun `a second message about the payment fills in what the first left out`() {
+        val app = IncomingSms("VM-PAYAPP-S", "Paid Rs.80 to Cafe via UPI from your bank. Ref 600000000005", noon - minute)
+        assertEquals(listOf("HDFC Bank", "1234", PaymentType.UPI), saved(app, hdfcUpi).single().source())
+        assertEquals("and keeps it when both are read again", listOf("HDFC Bank", "1234", PaymentType.UPI), saved(app).single().source())
+    }
+
+    @Test
+    fun `a saved payment is never deleted, even if its message would now be skipped`() = runBlocking {
+        val otp = IncomingSms("VM-MYBANK-S", "123456 is your OTP for Rs 500 at SHOP.", noon)
+        val kept = saved(cafe).single().copy(fingerprint = otp.toSmsMessage().fingerprint())
+        store.dao.update(kept)
+        assertEquals(listOf(kept), saved(otp))
     }
 }

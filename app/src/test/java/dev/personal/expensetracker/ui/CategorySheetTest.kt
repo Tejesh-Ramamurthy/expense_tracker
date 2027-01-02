@@ -4,16 +4,20 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.personal.expensetracker.MainActivity
 import dev.personal.expensetracker.data.Payment
+import dev.personal.expensetracker.data.StoredTransaction
 import dev.personal.expensetracker.payment
 import dev.personal.expensetracker.sms.Categories
+import dev.personal.expensetracker.sms.PaymentType
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -46,6 +50,30 @@ class CategorySheetTest {
         compose.onNodeWithText("FOOD").assertIsSelected()
         compose.onNodeWithText("every payment with chaipoint", substring = true).assertExists()
         compose.onRoot().captureRoboImage("build/screenshots/sheet.png")
+    }
+
+    private fun showSource(change: StoredTransaction.() -> StoredTransaction) =
+        show(payment(120_50, "2026-12-05", merchant = "chaipoint", category = "Food").let { it.copy(transaction = it.transaction.change()) })
+
+    @Test
+    fun `shows the bank, account and payment type`() {
+        showSource { copy(bank = "HDFC Bank", accountDigits = "1234", paymentType = PaymentType.CREDIT_CARD) }
+        compose.onNodeWithText("HDFC BANK 1234").assertExists()
+        compose.onNodeWithText("CREDIT CARD").assertExists()
+        compose.onRoot().captureRoboImage("build/screenshots/sheet-source.png")
+    }
+
+    @Test
+    fun `says unknown when the message didn't say`() {
+        showSource { this }
+        compose.onAllNodesWithText("UNKNOWN").assertCountEquals(2)
+    }
+
+    @Test
+    fun `a correction made by hand is what shows`() {
+        showSource { copy(bank = "HDFC Bank", accountDigits = "1234", bankFix = "SBI", paymentTypeFix = PaymentType.OTHER) }
+        compose.onNodeWithText("SBI 1234").assertExists()
+        compose.onAllNodesWithText("OTHER").assertCountEquals(2) // the type, and the category chip
     }
 
     @Test

@@ -3,6 +3,7 @@ package dev.personal.expensetracker.ui
 import dev.personal.expensetracker.data.Payment
 import dev.personal.expensetracker.data.StoredTransaction
 import dev.personal.expensetracker.sms.Direction
+import dev.personal.expensetracker.sms.PaymentType
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -33,4 +34,18 @@ fun statusLabel(payment: Payment): String = when {
     payment.isCounted -> payment.category ?: "Uncategorized"
     payment.transaction.isCardBill -> "Card bill, not counted"
     else -> "${payment.category}, not counted"
+}
+
+/** The bank and last digits, with corrections made by hand first. */
+fun formatAccount(transaction: StoredTransaction): String =
+    listOfNotNull(transaction.bankFix ?: transaction.bank, transaction.accountDigitsFix ?: transaction.accountDigits)
+        .joinToString(" ")
+        .ifEmpty { "Unknown" }
+
+fun formatPaymentType(type: PaymentType?): String = when (type) {
+    PaymentType.UPI -> "UPI"
+    PaymentType.DEBIT_CARD -> "Debit card"
+    PaymentType.CREDIT_CARD -> "Credit card"
+    PaymentType.OTHER -> "Other"
+    null -> "Unknown"
 }

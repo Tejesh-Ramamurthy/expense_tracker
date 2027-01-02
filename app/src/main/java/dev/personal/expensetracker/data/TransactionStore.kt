@@ -5,6 +5,7 @@ import dev.personal.expensetracker.sms.Direction
 import dev.personal.expensetracker.sms.REPEAT_WINDOW
 import dev.personal.expensetracker.sms.SmsReader
 import dev.personal.expensetracker.sms.SmsResult
+import dev.personal.expensetracker.sms.SourceReader
 import dev.personal.expensetracker.sms.fingerprint
 import kotlinx.coroutines.flow.Flow
 import java.time.Duration
@@ -27,10 +28,11 @@ class TransactionStore(private val database: ExpenseDatabase) {
             from = incoming.receivedAt - REPEAT_WINDOW.toMillis(),
             to = incoming.receivedAt + REPEAT_WINDOW.toMillis(),
         )
-        val read = (SmsReader.read(sms) as? SmsResult.Found)?.transaction
+        // Nothing saved is ever deleted, even if an improved reader would now skip its message.
+        val read = (SmsReader.read(sms) as? SmsResult.Found)?.transaction ?: return
+        val source = SourceReader.read(sms, read.direction)
+        val samePayment = read.reference?.let { samePayment(it, read.amountPaise, read.direction, incoming.receivedAt) }
         when {
-            // An improved reader may no longer count a message it once did.
-            read == null -> existing?.let { dao.delete(it.id) }
             existing != null -> dao.update(
                 existing.copy(
                     amountPaise = read.amountPaise,
@@ -39,9 +41,19 @@ class TransactionStore(private val database: ExpenseDatabase) {
                     epochDay = read.date.toEpochDay(),
                     reference = read.reference,
                     isCardBill = read.isCardBill,
+                    // Another message about this payment may have filled in what this one leaves out.
+                    bank = source.bank ?: existing.bank,
+                    accountDigits = source.accountDigits ?: existing.accountDigits,
+                    paymentType = source.type ?: existing.paymentType,
                 ),
             )
-            read.reference?.let { samePayment(it, read.amountPaise, read.direction, incoming.receivedAt) } != null -> Unit
+            samePayment != null -> dao.update(
+                samePayment.copy(
+                    bank = samePayment.bank ?: source.bank,
+                    accountDigits = samePayment.accountDigits ?: source.accountDigits,
+                    paymentType = samePayment.paymentType ?: source.type,
+                ),
+            )
             else -> dao.insert(
                 StoredTransaction(
                     amountPaise = read.amountPaise,
@@ -53,6 +65,9 @@ class TransactionStore(private val database: ExpenseDatabase) {
                     sender = incoming.sender,
                     fingerprint = fingerprint,
                     isCardBill = read.isCardBill,
+                    bank = source.bank,
+                    accountDigits = source.accountDigits,
+                    paymentType = source.type,
                 ),
             )
         }

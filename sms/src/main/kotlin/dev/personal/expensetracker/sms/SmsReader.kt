@@ -119,7 +119,7 @@ private val BALANCE_BEFORE = rx("""(?:\bbal|balance|limit|\blmt|outstanding|\bo/
 private val BALANCE_AFTER = rx("""^(?:/-)?\s*(?:(?:is|as|your|the|total)\s+)*(?:avl|available|balance|limit)\b""")
 private val LOAN_BEFORE = rx("""\bloan\s+(?:amount\s+)?of\s*$""")
 
-private val SECURITY_TIP =
+internal val SECURITY_TIP =
     rx("""(?:never|do\s+not|don'?t)\s+(?:share|disclose|reveal)\b[^.\d]{0,60}\b(?:otp|pin|cvv|password)\b[^.\n]*""")
 private val OTP = rx("""\botp\b|one[- ]?time\s+pass(?:word|code)|verification\s+code""")
 private val FAILED =

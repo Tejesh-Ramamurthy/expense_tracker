@@ -13,6 +13,7 @@ import androidx.room.RoomDatabase
 import androidx.room.Update
 import androidx.room.Upsert
 import dev.personal.expensetracker.sms.Direction
+import dev.personal.expensetracker.sms.PaymentType
 import kotlinx.coroutines.flow.Flow
 
 @Entity(
@@ -36,6 +37,14 @@ data class StoredTransaction(
     @ColumnInfo(defaultValue = "0") val isCardBill: Boolean = false,
     /** Set only when the message names no merchant. Otherwise the choice is a [MerchantChoice]. */
     val category: String? = null,
+    /** What the SMS says about the account used. Null when it doesn't say. */
+    val bank: String? = null,
+    val accountDigits: String? = null,
+    val paymentType: PaymentType? = null,
+    /** Corrections made by hand. They win over what the SMS says, and reading it again never touches them. */
+    val bankFix: String? = null,
+    val accountDigitsFix: String? = null,
+    val paymentTypeFix: PaymentType? = null,
 )
 
 /** The category picked for a merchant. Covers its past and future payments alike. */
@@ -68,9 +77,6 @@ interface TransactionDao {
 
     @Query("SELECT * FROM transactions WHERE id = :id")
     suspend fun find(id: Long): StoredTransaction?
-
-    @Query("DELETE FROM transactions WHERE id = :id")
-    suspend fun delete(id: Long)
 }
 
 @Dao
@@ -90,8 +96,8 @@ interface CategoryDao {
 
 @Database(
     entities = [StoredTransaction::class, MerchantChoice::class, CustomCategory::class],
-    version = 3,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    version = 4,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
 )
 abstract class ExpenseDatabase : RoomDatabase() {
     abstract fun transactions(): TransactionDao

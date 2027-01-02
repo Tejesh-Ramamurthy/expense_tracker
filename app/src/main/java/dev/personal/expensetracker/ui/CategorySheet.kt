@@ -102,6 +102,10 @@ fun CategoryPicker(payment: Payment, categories: List<String>, onPick: (String) 
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Detail("Account", formatAccount(transaction))
+            Detail("Paid by", formatPaymentType(transaction.paymentTypeFix ?: transaction.paymentType))
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             categories.forEach { name -> Chip(name, selected = name == payment.category) { onPick(name) } }
             if (!adding) Chip("+ New category", selected = false) { adding = true }
@@ -115,6 +119,14 @@ fun CategoryPicker(payment: Payment, categories: List<String>, onPick: (String) 
             color = AppColors.TextSecondary,
             style = MaterialTheme.typography.bodySmall,
         )
+    }
+}
+
+@Composable
+private fun Detail(name: String, value: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Box(Modifier.weight(1f)) { Label(name) }
+        Label(value, AppColors.Text)
     }
 }
 
