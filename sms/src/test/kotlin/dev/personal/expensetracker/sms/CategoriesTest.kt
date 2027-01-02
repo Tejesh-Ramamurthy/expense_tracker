@@ -32,4 +32,18 @@ class CategoriesTest {
         assertEquals("swiggy", merchantKey("SWIGGY"))
         assertNull(merchantKey(" .-"))
     }
+
+    private fun group(name: String) = merchantGroup(merchantKey(name)!!)
+
+    @Test fun `company endings don't make a different merchant`() {
+        for (name in listOf("SWIGGY LIMITED", "Swiggy Ltd.", "SWIGGY PVT LTD", "Swiggy Private Limited", "SWIGGY INDIA PVT LTD", "SWIGGY LLP"))
+            assertEquals(name, "swiggy", group(name))
+    }
+
+    @Test fun `different merchants stay different`() {
+        assertEquals("airindia", group("AIR INDIA"))
+        assertEquals("amazonpay", group("AMAZON PAY INDIA PRIVATE LIMITED"))
+        assertEquals("shop24", group("SHOP 24"))
+        assertEquals("limited", group("LIMITED"))
+    }
 }

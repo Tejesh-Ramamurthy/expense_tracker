@@ -49,6 +49,16 @@ class CategoryStoreTest {
     }
 
     @Test
+    fun `a choice also covers the same company spelled another way`() = runBlocking {
+        pay("at CORNER STALL PVT LTD")
+        pay("at CORNER STALL")
+        categories.choose(payments().first().transaction.id, "Groceries")
+        assertEquals(listOf("Groceries", "Groceries"), found())
+        categories.choose(payments().last().transaction.id, "Food")
+        assertEquals("the latest choice wins for every spelling", listOf("Food", "Food"), found())
+    }
+
+    @Test
     fun `a choice beats the automatic one and can be changed again`() = runBlocking {
         pay("at SWIGGY")
         val id = payments().single().transaction.id

@@ -26,7 +26,7 @@ fun payment(
 ), category)
 
 class MonthSummaryTest {
-    private val december = YearMonth.of(2026, 12)
+    private val december = Period(YearMonth.of(2026, 12))
 
     @Test
     fun `counts only the chosen month, including its first and last day`() {

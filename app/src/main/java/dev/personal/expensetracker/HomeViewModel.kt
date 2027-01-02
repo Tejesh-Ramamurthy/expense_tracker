@@ -18,12 +18,14 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.time.YearMonth
 
 data class HomeState(
     val smsAllowed: Boolean,
     val importing: Boolean,
     val summary: MonthSummary,
+    val dashboard: Dashboard = Dashboard(),
+    /** The list that is open on top of the dashboard. */
+    val listing: Listing? = null,
     val hasPreviousMonth: Boolean = false,
     val hasNextMonth: Boolean = false,
     /** False until the first transaction is found, in any month. */
@@ -32,6 +34,11 @@ data class HomeState(
     val editing: Payment? = null,
     val categories: List<Category> = emptyList(),
 )
+
+/** [category] is null for payments without one. */
+data class CategoryFilter(val category: String?)
+
+data class Listing(val title: String, val spentPaise: Long, val days: List<Day>)
 
 /** [messages] is null while they are being read. */
 data class Skipped(val messages: List<SkippedMessage>?)
@@ -43,18 +50,20 @@ class HomeViewModel(private val app: ExpenseApp) : ViewModel() {
     private data class View(
         val smsAllowed: Boolean,
         val importing: Boolean = false,
-        val currentMonth: YearMonth = YearMonth.now(),
+        val today: LocalDate = LocalDate.now(),
         val monthsBack: Long = 0,
         val editingId: Long? = null,
+        val listOpen: Boolean = false,
+        val listFilter: CategoryFilter? = null,
     )
 
     private val view = MutableStateFlow(View(hasSmsAccess()))
 
     val state: StateFlow<HomeState> =
-        combine(view, app.categories.payments, app.categories.all, ::homeState).stateIn(
+        combine(view, app.categories.payments, app.categories.all, app.settings.monthStart, ::homeState).stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5_000),
-            HomeState(view.value.smsAllowed, importing = true, MonthSummary(view.value.currentMonth)),
+            HomeState(view.value.smsAllowed, importing = true, MonthSummary(Period.containing(view.value.today, app.settings.monthStart.value))),
         )
 
     /** Null while the skipped messages screen is closed. */
@@ -72,19 +81,38 @@ class HomeViewModel(private val app: ExpenseApp) : ViewModel() {
         openSkipped.value = null
     }
 
-    private fun homeState(view: View, payments: List<Payment>, categories: List<Category>): HomeState {
-        val month = view.currentMonth.minusMonths(view.monthsBack)
-        val oldest = payments.lastOrNull()?.let { YearMonth.from(LocalDate.ofEpochDay(it.transaction.epochDay)) }
+    private fun homeState(view: View, payments: List<Payment>, categories: List<Category>, startDay: Int): HomeState {
+        val period = Period.containing(view.today, startDay).minusMonths(view.monthsBack)
+        val oldest = payments.lastOrNull()?.transaction?.epochDay
         return HomeState(
             smsAllowed = view.smsAllowed,
             importing = view.importing,
-            summary = summarize(payments, month),
-            hasPreviousMonth = oldest != null && oldest < month,
+            summary = summarize(payments, period),
+            dashboard = dashboard(payments, period, view.today),
+            listing = if (view.listOpen) listing(payments, period, view.listFilter) else null,
+            hasPreviousMonth = oldest != null && oldest < period.start.toEpochDay(),
             hasNextMonth = view.monthsBack > 0,
             anyFound = payments.isNotEmpty(),
             editing = payments.find { it.transaction.id == view.editingId },
             categories = categories,
         )
+    }
+
+    private fun listing(payments: List<Payment>, period: Period, filter: CategoryFilter?): Listing {
+        val shown = summarize(if (filter == null) payments else payments.filter { it.category == filter.category }, period)
+        val title = if (filter == null) "All payments" else filter.category ?: "Uncategorized"
+        return Listing(title, shown.spentPaise, shown.days)
+    }
+
+    /** Opens the list of payments: all of them, or one category's. */
+    fun showList(filter: CategoryFilter? = null) = view.update { it.copy(listOpen = true, listFilter = filter) }
+
+    fun hideList() = view.update { it.copy(listOpen = false) }
+
+    fun setMonthStart(day: Int) {
+        app.settings.setMonthStart(day)
+        view.update { it.copy(monthsBack = 0) }
+        viewModelScope.launch { updateWidget(app) }
     }
 
     fun changeMonth(by: Int) {
@@ -114,7 +142,7 @@ class HomeViewModel(private val app: ExpenseApp) : ViewModel() {
     fun refresh() {
         val allowed = hasSmsAccess()
         val busy = view.value.importing
-        view.update { it.copy(smsAllowed = allowed, currentMonth = YearMonth.now(), importing = allowed || busy) }
+        view.update { it.copy(smsAllowed = allowed, today = LocalDate.now(), importing = allowed || busy) }
         if (!allowed || busy) return
         viewModelScope.launch {
             try {

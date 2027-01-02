@@ -22,7 +22,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.personal.expensetracker.ui.AppTheme
 import dev.personal.expensetracker.ui.CategorySheet
-import dev.personal.expensetracker.ui.HomeScreen
+import dev.personal.expensetracker.ui.DashboardActions
+import dev.personal.expensetracker.ui.DashboardScreen
+import dev.personal.expensetracker.ui.PaymentsScreen
 import dev.personal.expensetracker.ui.PermissionScreen
 import dev.personal.expensetracker.ui.SkippedScreen
 import dev.personal.expensetracker.widget.EXTRA_PAYMENT_ID
@@ -30,6 +32,18 @@ import dev.personal.expensetracker.widget.EXTRA_PAYMENT_ID
 class MainActivity : ComponentActivity() {
     private val viewModel: HomeViewModel by viewModels {
         viewModelFactory { initializer { HomeViewModel(application as ExpenseApp) } }
+    }
+
+    private val dashboardActions by lazy {
+        DashboardActions(
+            onPreviousMonth = { viewModel.changeMonth(-1) },
+            onNextMonth = { viewModel.changeMonth(1) },
+            onOpen = { viewModel.edit(it.transaction.id) },
+            onShowAll = { viewModel.showList() },
+            onShowCategory = { viewModel.showList(CategoryFilter(it)) },
+            onMonthStart = viewModel::setMonthStart,
+            onShowSkipped = viewModel::showSkipped,
+        )
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,14 +65,20 @@ class MainActivity : ComponentActivity() {
                     BackHandler(onBack = viewModel::hideSkipped)
                     SkippedScreen(openSkipped.messages, onBack = viewModel::hideSkipped)
                 } else if (state.smsAllowed) {
-                    HomeScreen(
-                        state,
-                        build = BuildConfig.VERSION_CODE,
-                        onPreviousMonth = { viewModel.changeMonth(-1) },
-                        onNextMonth = { viewModel.changeMonth(1) },
-                        onOpen = { viewModel.edit(it.transaction.id) },
-                        onShowSkipped = viewModel::showSkipped,
-                    )
+                    val listing = state.listing
+                    if (listing != null) {
+                        BackHandler(onBack = viewModel::hideList)
+                        PaymentsScreen(
+                            state,
+                            listing,
+                            onBack = viewModel::hideList,
+                            onPreviousMonth = { viewModel.changeMonth(-1) },
+                            onNextMonth = { viewModel.changeMonth(1) },
+                            onOpen = { viewModel.edit(it.transaction.id) },
+                        )
+                    } else {
+                        DashboardScreen(state, BuildConfig.VERSION_CODE, dashboardActions)
+                    }
                     state.editing?.let { payment ->
                         CategorySheet(
                             payment,

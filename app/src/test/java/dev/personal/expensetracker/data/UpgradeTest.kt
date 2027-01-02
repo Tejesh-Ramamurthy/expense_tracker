@@ -3,6 +3,7 @@ package dev.personal.expensetracker.data
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import dev.personal.expensetracker.ExpenseApp
+import dev.personal.expensetracker.Period
 import dev.personal.expensetracker.summarize
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -39,7 +40,7 @@ class UpgradeTest {
             contents(db)
         }
         val (spent, received) = runBlocking {
-            summarize(app.categories.payments.first(), YearMonth.of(2026, 12)).let { it.spentPaise to it.receivedPaise }
+            summarize(app.categories.payments.first(), Period(YearMonth.of(2026, 12))).let { it.spentPaise to it.receivedPaise }
         }
         val after = SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
             assertEquals(5, db.version)

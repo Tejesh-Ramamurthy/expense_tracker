@@ -44,18 +44,19 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import dev.personal.expensetracker.ExpenseApp
 import dev.personal.expensetracker.MainActivity
+import dev.personal.expensetracker.Period
 import dev.personal.expensetracker.R
 import dev.personal.expensetracker.data.Payment
 import dev.personal.expensetracker.summarize
 import dev.personal.expensetracker.ui.AppColors
 import dev.personal.expensetracker.ui.formatDay
-import dev.personal.expensetracker.ui.formatMonth
+import dev.personal.expensetracker.ui.formatPeriod
 import dev.personal.expensetracker.ui.formatRupees
 import dev.personal.expensetracker.ui.signedAmount
 import dev.personal.expensetracker.ui.statusLabel
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
-import java.time.YearMonth
+import java.time.LocalDate
 
 /** Tells MainActivity which payment was tapped. */
 const val EXTRA_PAYMENT_ID = "paymentId"
@@ -64,18 +65,20 @@ val PAYMENT_ID = ActionParameters.Key<Long>(EXTRA_PAYMENT_ID)
 private const val MOST_ROWS = 30
 private val PADDING = 16.dp
 
-data class WidgetData(val month: YearMonth, val spentPaise: Long, val recent: List<Payment>)
+data class WidgetData(val period: Period, val spentPaise: Long, val recent: List<Payment>)
 
 /** [payments] must be sorted newest first. */
-fun widgetData(payments: List<Payment>, month: YearMonth) =
-    WidgetData(month, summarize(payments, month).spentPaise, payments.take(MOST_ROWS))
+fun widgetData(payments: List<Payment>, period: Period) =
+    WidgetData(period, summarize(payments, period).spentPaise, payments.take(MOST_ROWS))
 
 class ExpenseWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val app = context.applicationContext as ExpenseApp
-        val data = app.categories.payments.map { widgetData(it, YearMonth.now()) }
+        val data = combine(app.categories.payments, app.settings.monthStart) { payments, startDay ->
+            widgetData(payments, Period.containing(LocalDate.now(), startDay))
+        }
         val loaded = data.first()
         // Keeps listening, because Android reuses a running widget session instead of starting over.
         provideContent {
@@ -102,7 +105,7 @@ fun WidgetContent(data: WidgetData) {
             .padding(horizontal = PADDING),
     ) {
         Column(GlanceModifier.fillMaxWidth().padding(top = 14.dp, bottom = 10.dp).clickable(actionStartActivity<MainActivity>())) {
-            WidgetText(formatMonth(data.month).uppercase(), AppColors.TextSecondary, small = true)
+            WidgetText(formatPeriod(data.period).uppercase(), AppColors.TextSecondary, small = true)
             Spacer(GlanceModifier.height(6.dp))
             Total(data.spentPaise)
         }

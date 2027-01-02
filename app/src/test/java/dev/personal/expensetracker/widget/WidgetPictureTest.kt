@@ -17,6 +17,7 @@ import androidx.glance.appwidget.runComposition
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.personal.expensetracker.ExpenseApp
 import dev.personal.expensetracker.MainActivity
+import dev.personal.expensetracker.Period
 import dev.personal.expensetracker.data.IncomingSms
 import dev.personal.expensetracker.data.Payment
 import dev.personal.expensetracker.payment
@@ -98,7 +99,7 @@ class WidgetPictureTest {
     private fun picture(name: String, size: DpSize, payments: List<Payment>): View {
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         val views = runBlocking {
-            GlanceRemoteViews().compose(activity, size) { WidgetContent(widgetData(payments, YearMonth.of(2026, 12))) }
+            GlanceRemoteViews().compose(activity, size) { WidgetContent(widgetData(payments, Period(YearMonth.of(2026, 12)))) }
         }.remoteViews
         val density = activity.resources.displayMetrics.density
         val (width, height) = (size.width.value * density).toInt() to (size.height.value * density).toInt()

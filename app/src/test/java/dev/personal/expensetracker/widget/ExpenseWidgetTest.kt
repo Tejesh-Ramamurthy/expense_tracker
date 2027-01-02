@@ -9,6 +9,7 @@ import androidx.glance.appwidget.testing.unit.runGlanceAppWidgetUnitTest
 import androidx.glance.testing.unit.hasContentDescription
 import androidx.glance.testing.unit.hasText
 import dev.personal.expensetracker.MainActivity
+import dev.personal.expensetracker.Period
 import dev.personal.expensetracker.data.Payment
 import dev.personal.expensetracker.payment
 import dev.personal.expensetracker.sms.Direction
@@ -25,7 +26,7 @@ import java.time.YearMonth
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35])
 class ExpenseWidgetTest {
-    private val december = YearMonth.of(2026, 12)
+    private val december = Period(YearMonth.of(2026, 12))
     private val payments = listOf(
         payment(120_50, "2026-12-05", merchant = "chaipoint", category = "Food"),
         payment(12_450_00, "2026-12-04", merchant = "CRED", category = "Transfers", isCardBill = true),
@@ -45,6 +46,17 @@ class ExpenseWidgetTest {
         val data = widgetData(payments, december)
         assertEquals(120_50L, data.spentPaise)
         assertEquals(payments, data.recent)
+    }
+
+    @Test
+    fun `follows a month that starts on the 8th`() {
+        val late = Period(YearMonth.of(2026, 11), 8)
+        assertEquals(420_50L, widgetData(payments, late).spentPaise)
+        runGlanceAppWidgetUnitTest {
+            setContext(RuntimeEnvironment.getApplication())
+            provideComposable { WidgetContent(widgetData(payments, late)) }
+            onNode(hasText("8 NOV – 7 DEC 2026")).assertExists()
+        }
     }
 
     @Test

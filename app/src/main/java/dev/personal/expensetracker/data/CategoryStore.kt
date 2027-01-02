@@ -2,6 +2,7 @@ package dev.personal.expensetracker.data
 
 import androidx.room.withTransaction
 import dev.personal.expensetracker.sms.Categories
+import dev.personal.expensetracker.sms.merchantGroup
 import dev.personal.expensetracker.sms.merchantKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -29,24 +30,30 @@ class CategoryStore(private val database: ExpenseDatabase) {
     /** Newest first. Categories are worked out here, so one choice reaches every payment to that merchant. */
     val payments: Flow<List<Payment>> = combine(database.transactions().all(), dao.choices(), custom) { all, choices, custom ->
         val chosen = choices.associate { it.merchantKey to it.category }
+        // For spellings that were never picked themselves.
+        val chosenForGroup = choices.sortedBy { it.merchantKey }.reversed().associate { merchantGroup(it.merchantKey) to it.category }
         val icons = custom.associate { it.name to it.icon }
         all.map {
-            val category = categoryOf(it, chosen)
+            val category = categoryOf(it, chosen, chosenForGroup)
             Payment(it, category, icons[category] ?: CategoryIcon.of(category))
         }
     }
 
-    private fun categoryOf(transaction: StoredTransaction, chosen: Map<String, String>): String? {
+    private fun categoryOf(transaction: StoredTransaction, chosen: Map<String, String>, chosenForGroup: Map<String, String>): String? {
         val merchant = transaction.merchant
+        val key = merchant?.let(::merchantKey)
         return transaction.category
-            ?: merchant?.let(::merchantKey)?.let(chosen::get)
+            ?: key?.let { chosen[it] ?: chosenForGroup[merchantGroup(it)] }
             ?: if (transaction.isCardBill) Categories.TRANSFERS else merchant?.let(Categories::guess)
     }
 
     suspend fun choose(transactionId: Long, category: String) = database.withTransaction {
         val transaction = database.transactions().find(transactionId) ?: return@withTransaction
         val merchant = transaction.merchant?.let(::merchantKey)
-        if (merchant != null) dao.choose(MerchantChoice(merchant, category))
+        if (merchant != null) {
+            val spellings = dao.choices().first().map { it.merchantKey }.filter { merchantGroup(it) == merchantGroup(merchant) }
+            (spellings + merchant).forEach { dao.choose(MerchantChoice(it, category)) }
+        }
         database.transactions().update(transaction.copy(category = if (merchant == null) category else null))
     }
 

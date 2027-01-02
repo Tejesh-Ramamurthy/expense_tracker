@@ -51,3 +51,12 @@ object Categories {
 /** "SWIGGY", "Swiggy" and "swiggy." are one merchant. Null when nothing usable is left. */
 fun merchantKey(merchant: String): String? =
     merchant.lowercase().filter(Char::isLetterOrDigit).ifEmpty { null }
+
+/** The merchant behind a [merchantKey], without the company ending: "Swiggy Limited" and "SWIGGY" are one. */
+fun merchantGroup(key: String): String {
+    // Short leftovers are kept whole, so "Air India" doesn't become "air".
+    val ending = COMPANY_ENDINGS.firstOrNull { key.endsWith(it) && key.length - it.length >= 4 } ?: return key
+    return merchantGroup(key.removeSuffix(ending))
+}
+
+private val COMPANY_ENDINGS = listOf("limited", "private", "india", "ltd", "pvt", "llp")

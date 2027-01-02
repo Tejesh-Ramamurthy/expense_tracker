@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -44,73 +42,48 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.personal.expensetracker.HomeState
+import dev.personal.expensetracker.Listing
 import dev.personal.expensetracker.data.Payment
 
+/** Every payment of a month, or only those of one category. */
 @Composable
-fun HomeScreen(state: HomeState, build: Int, onPreviousMonth: () -> Unit, onNextMonth: () -> Unit, onOpen: (Payment) -> Unit, onShowSkipped: () -> Unit) {
-    val insets = WindowInsets.safeDrawing.asPaddingValues()
-    val summary = state.summary
-    // A new month starts at the top of its list.
-    key(summary.month) {
+fun PaymentsScreen(state: HomeState, listing: Listing, onBack: () -> Unit, onPreviousMonth: () -> Unit, onNextMonth: () -> Unit, onOpen: (Payment) -> Unit) {
+    // Another month starts at the top of its list.
+    key(state.summary.period) {
         LazyColumn(
             Modifier.fillMaxSize().background(AppColors.Background).padding(horizontal = 20.dp),
-            contentPadding = insets,
+            contentPadding = WindowInsets.safeDrawing.asPaddingValues(),
         ) {
-            item { Header(state, onPreviousMonth, onNextMonth) }
-            if (summary.days.isEmpty() && !state.importing) {
-                item {
-                    Empty(if (state.anyFound) "No payments in ${formatMonth(summary.month)}" else "No bank messages found yet")
+            item {
+                Column(Modifier.padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MonthBar(state, onPreviousMonth, onNextMonth) { SquareButton("<", "Back", enabled = true, onBack) }
+                    Spacer(Modifier.height(8.dp))
+                    DotLabel(formatPeriod(state.summary.period))
+                    Text(listing.title, color = AppColors.Text, style = MaterialTheme.typography.headlineLarge)
+                    Label("${countPayments(listing.days.sumOf { it.payments.size })}, ${formatRupees(listing.spentPaise)} spent")
                 }
             }
-            summary.days.forEach { day ->
+            if (listing.days.isEmpty()) item { Empty("No payments here") }
+            listing.days.forEach { day ->
                 item(key = "day ${day.epochDay}") {
                     Box(Modifier.padding(top = 24.dp, bottom = 8.dp).semantics { heading() }) { Label(formatDay(day.epochDay)) }
                 }
                 items(day.payments, key = { it.transaction.id }) { PaymentRow(it, onClick = { onOpen(it) }) }
             }
-            item {
-                Column(Modifier.padding(vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-                    ActionButton("Skipped messages", filled = false, onShowSkipped)
-                    Label("Build $build")
-                }
-            }
+            item { Spacer(Modifier.height(32.dp)) }
         }
     }
 }
 
+/** Arrows to other months, with [start] on the other side. */
 @Composable
-private fun Header(state: HomeState, onPreviousMonth: () -> Unit, onNextMonth: () -> Unit) {
-    val summary = state.summary
-    Column(Modifier.padding(top = 16.dp, bottom = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { DotLabel(formatMonth(summary.month)) }
-            SquareButton("<", "Previous month", state.hasPreviousMonth, onPreviousMonth)
-            Spacer(Modifier.width(8.dp))
-            SquareButton(">", "Next month", state.hasNextMonth, onNextMonth)
-        }
-        Spacer(Modifier.height(24.dp))
-        Label("Spent")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                "₹",
-                Modifier.alignByBaseline(),
-                color = AppColors.TextSecondary,
-                style = MaterialTheme.typography.headlineMedium,
-            )
-            val total = MaterialTheme.typography.displayLarge
-            BasicText(
-                formatRupees(summary.spentPaise).drop(1),
-                Modifier.alignByBaseline(),
-                style = total.copy(color = AppColors.Text),
-                maxLines = 1,
-                // Large totals shrink to stay on one line.
-                autoSize = TextAutoSize.StepBased(minFontSize = 25.sp, maxFontSize = total.fontSize),
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        Label(if (state.importing) "Reading messages…" else "In +${formatRupees(summary.receivedPaise)}")
+internal fun MonthBar(state: HomeState, onPreviousMonth: () -> Unit, onNextMonth: () -> Unit, start: @Composable () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { start() }
+        SquareButton("←", "Previous month", state.hasPreviousMonth, onPreviousMonth)
+        Spacer(Modifier.width(8.dp))
+        SquareButton("→", "Next month", state.hasNextMonth, onNextMonth)
     }
 }
 
@@ -135,7 +108,7 @@ internal fun SquareButton(symbol: String, description: String, enabled: Boolean,
 }
 
 @Composable
-private fun PaymentRow(payment: Payment, onClick: () -> Unit) {
+internal fun PaymentRow(payment: Payment, showDay: Boolean = false, onClick: () -> Unit) {
     val transaction = payment.transaction
     val quiet = !payment.isCounted
     Column {
@@ -154,7 +127,7 @@ private fun PaymentRow(payment: Payment, onClick: () -> Unit) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Label(statusLabel(payment))
+                Label((if (showDay) "${formatDay(transaction.epochDay)} · " else "") + statusLabel(payment))
             }
             Text(
                 signedAmount(transaction),
@@ -171,7 +144,7 @@ internal fun CategoryImage(icon: CategoryIcon) {
 }
 
 @Composable
-private fun Empty(text: String) {
+internal fun Empty(text: String) {
     Box(
         Modifier
             .fillMaxWidth()
